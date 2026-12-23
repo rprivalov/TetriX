@@ -312,9 +312,9 @@ def main():
                         current_piece.x -= 1
                 elif event.key == pygame.K_UP:
                     # rotate shape
-                    current_piece.rotation = current_piece.rotation + 1 % len(current_piece.shape)
+                    current_piece.rotation = (current_piece.rotation + 1) % len(current_piece.shape)
                     if not valid_space(current_piece, grid):
-                        current_piece.rotation = current_piece.rotation - 1 % len(current_piece.shape)
+                        current_piece.rotation = (current_piece.rotation - 1) % len(current_piece.shape)
                 if event.key == pygame.K_DOWN:
                     # move shape down
                     current_piece.y += 1
