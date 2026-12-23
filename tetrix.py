@@ -13,6 +13,11 @@ pygame.font.init()
 PROGRAM_NAME = "TetriX"
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
+FALL_SPEED = 0.47
+
+# SCORING
+LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
+HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
 
 # SCREEN SIZE
 play_width = BOARD_SIZE[0] * BLOCK_SIZE   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
@@ -23,10 +28,6 @@ s_height = play_height + 100
 
 top_left_x = (s_width - play_width) // 2
 top_left_y = s_height - play_height
-
-# SCORING
-LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
-HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
 
 # SHAPE FORMATS
 S = [['.....',
@@ -147,6 +148,14 @@ class Piece(object):
         self.shape = shape
         self.color = shape_colors[shapes.index(shape)]
         self.rotation = 0  # number from 0-3
+
+
+def line_clear_score(cleared):
+    return LINE_SCORES.get(cleared, 0)
+
+
+def hard_drop_score(cells):
+    return max(cells, 0) * HARD_DROP_POINTS
 
 
 def create_grid(locked_positions={}):
@@ -301,14 +310,12 @@ def main():
     score = 0
 
     while run:
-        fall_speed = 0.27
-
         grid = create_grid(locked_positions)
         fall_time += clock.get_rawtime()
         clock.tick()
 
         # PIECE FALLING CODE
-        if fall_time/1000 >= fall_speed:
+        if fall_time/1000 >= FALL_SPEED:
             fall_time = 0
             current_piece.y += 1
             if not (valid_space(current_piece, grid)) and current_piece.y > 0:
@@ -348,7 +355,7 @@ def main():
                         dropped += 1
                     current_piece.y -= 1
                     dropped -= 1
-                    score += dropped * HARD_DROP_POINTS
+                    score += hard_drop_score(dropped)
                     change_piece = True
 
         shape_pos = convert_shape_format(current_piece)
@@ -370,7 +377,7 @@ def main():
 
             # проверяем заполненные ряды и начисляем очки
             cleared = clear_rows(grid, locked_positions)
-            score += LINE_SCORES.get(cleared, 0)
+            score += line_clear_score(cleared)
 
         draw_window(win)
         draw_next_shape(next_piece, win)
@@ -381,8 +388,8 @@ def main():
         if check_lost(locked_positions):
             run = False
 
-    score_y = draw_text_middle(f"Game Over!", 60, (255, 255, 255), win)
-    draw_text_middle(f"Your Score: {score}", 40, (255, 255, 255), win, score_y)
+    score_text_y = draw_text_middle(f"Game Over!", 60, (255, 255, 255), win)
+    draw_text_middle(f"Your Score: {score}", 40, (255, 255, 255), win, score_text_y)
     pygame.display.update()
     pygame.time.delay(2000)
 
@@ -402,4 +409,6 @@ def main_menu():
 win = pygame.display.set_mode((s_width, s_height))
 pygame.display.set_caption(PROGRAM_NAME)
 
-main_menu()  # start game
+# Start game
+if __name__ == '__main__':
+    main_menu()
