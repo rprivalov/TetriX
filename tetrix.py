@@ -9,19 +9,24 @@ shapes: S, Z, I, O, J, L, T shapes are represented in order by 0 - 6, square sha
 
 pygame.font.init()
 
-# GLOBALS VARS
-program_name = "TetriX"
-block_size = 30
-board_size = (10, 20)
+# GLOBALS CONSTANT and VARS
+PROGRAM_NAME = "TetriX"
+BLOCK_SIZE = 30
+BOARD_SIZE = (10, 20)
 
-play_width = board_size[0] * block_size   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
-play_height = board_size[1] * block_size  # meaning 600 // 20 = 30 height per block
+# SCREEN SIZE
+play_width = BOARD_SIZE[0] * BLOCK_SIZE   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
+play_height = BOARD_SIZE[1] * BLOCK_SIZE  # meaning 600 // 20 = 30 height per block
 
 s_width = play_width + 500
 s_height = play_height + 100
 
 top_left_x = (s_width - play_width) // 2
 top_left_y = s_height - play_height
+
+# SCORING
+LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
+HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
 
 # SHAPE FORMATS
 S = [['.....',
@@ -131,6 +136,7 @@ shape_colors = [(0, 255, 0), (255, 0, 0), (0, 255, 255), (255, 255, 0), (255, 16
 # index 0 - 6 represent shape
 shape_size = len(shapes[0][0])
 
+
 class Piece(object):
     rows = 20  # y
     columns = 10  # x
@@ -197,25 +203,24 @@ def get_shape():
     return Piece(5, 0, random.choice(shapes))
 
 
-def draw_text_middle(text, size, color, surface):
+def draw_text_middle(text, size, color, surface, text_y = False):
     font = pygame.font.SysFont('comicsans', size, bold=True)
     label = font.render(text, 1, color)
-
-    surface.blit(label, (top_left_x + play_width/2 - (label.get_width() / 2), top_left_y + play_height/2 - label.get_height()/2))
-
+    text_y = top_left_y + play_height/2 - label.get_height()/2 if not text_y else text_y
+    surface.blit(label, (top_left_x + play_width/2 - (label.get_width() / 2), text_y))
+    return text_y + label.get_height()
 
 def draw_grid(surface, row, col):
     sx = top_left_x
     sy = top_left_y
     for i in range(row):
-        pygame.draw.line(surface, (128,128,128), (sx, sy + i * block_size), (sx + play_width, sy + i * block_size))  # horizontal lines
+        pygame.draw.line(surface, (128,128,128), (sx, sy + i * BLOCK_SIZE), (sx + play_width, sy + i * BLOCK_SIZE))  # horizontal lines
         for j in range(col):
-            pygame.draw.line(surface, (128,128,128), (sx + j * block_size, sy), (sx + j * block_size, sy + play_height))  # vertical lines
+            pygame.draw.line(surface, (128,128,128), (sx + j * BLOCK_SIZE, sy), (sx + j * BLOCK_SIZE, sy + play_height))  # vertical lines
 
 
 def clear_rows(grid, locked):
     # need to see if row is clear the shift every other row above down one
-
     inc = 0
     for i in range(len(grid)-1,-1,-1):
         row = grid[i]
@@ -234,36 +239,46 @@ def clear_rows(grid, locked):
             if y < ind:
                 newKey = (x, y + inc)
                 locked[newKey] = locked.pop(key)
-
+    return inc # return rows cleared
 
 def draw_next_shape(shape, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Next Shape', 1, (255,255,255))
 
     sx = top_left_x + play_width + 50
-    sy = top_left_y + play_height - block_size * shape_size
+    sy = top_left_y + play_height - BLOCK_SIZE * shape_size
     format = shape.shape[shape.rotation % len(shape.shape)]
 
     for i, line in enumerate(format):
         row = list(line)
         for j, column in enumerate(row):
             if column == '0':
-                pygame.draw.rect(surface, shape.color, (sx + j * block_size, sy + i * block_size, block_size, block_size), 0)
+                pygame.draw.rect(surface, shape.color, (sx + j * BLOCK_SIZE, sy + i * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), 0)
 
     surface.blit(label, (sx + 10, sy - 40))
 
+def draw_score(score, surface):
+    font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
+    label = font.render('Score', 1, (255, 255, 255))
+    value = font.render(str(score), 1, (255, 255, 0))
+
+    sx = top_left_x + play_width + 50
+    sy = top_left_y + 20
+
+    surface.blit(label, (sx + 10, sy))
+    surface.blit(value, (sx + 10, sy + 40))
 
 def draw_window(surface):
     surface.fill((0,0,0))
     # Tetris Title
     font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
-    label = font.render(program_name, 1, (255,255,255))
+    label = font.render(PROGRAM_NAME, 1, (255, 255, 255))
 
     surface.blit(label, (top_left_x + play_width / 2 - (label.get_width() / 2), 10))
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
-            pygame.draw.rect(surface, grid[i][j], (top_left_x + j * block_size, top_left_y + i * block_size, block_size, block_size), 0)
+            pygame.draw.rect(surface, grid[i][j], (top_left_x + j * BLOCK_SIZE, top_left_y + i * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), 0)
 
     # draw grid and border
     draw_grid(surface, 20, 10)
@@ -283,6 +298,7 @@ def main():
     next_piece = get_shape()
     clock = pygame.time.Clock()
     fall_time = 0
+    score = 0
 
     while run:
         fall_speed = 0.27
@@ -326,9 +342,13 @@ def main():
                         current_piece.y -= 1
                 if event.key == pygame.K_SPACE:
                     # hard drop: опустить до упора и зафиксировать сразу
+                    dropped = 0
                     while valid_space(current_piece, grid):
                         current_piece.y += 1
+                        dropped += 1
                     current_piece.y -= 1
+                    dropped -= 1
+                    score += dropped * HARD_DROP_POINTS
                     change_piece = True
 
         shape_pos = convert_shape_format(current_piece)
@@ -348,18 +368,21 @@ def main():
             next_piece = get_shape()
             change_piece = False
 
-            # call four times to check for multiple clear rows
-            clear_rows(grid, locked_positions)
+            # проверяем заполненные ряды и начисляем очки
+            cleared = clear_rows(grid, locked_positions)
+            score += LINE_SCORES.get(cleared, 0)
 
         draw_window(win)
         draw_next_shape(next_piece, win)
+        draw_score(score, win)
         pygame.display.update()
 
         # Check if user lost
         if check_lost(locked_positions):
             run = False
 
-    draw_text_middle("You Lost", 40, (255,255,255), win)
+    score_y = draw_text_middle(f"Game Over!", 60, (255, 255, 255), win)
+    draw_text_middle(f"Your Score: {score}", 40, (255, 255, 255), win, score_y)
     pygame.display.update()
     pygame.time.delay(2000)
 
@@ -377,6 +400,6 @@ def main_menu():
     pygame.quit()
 
 win = pygame.display.set_mode((s_width, s_height))
-pygame.display.set_caption(program_name)
+pygame.display.set_caption(PROGRAM_NAME)
 
 main_menu()  # start game
