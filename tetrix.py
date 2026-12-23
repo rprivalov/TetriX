@@ -13,26 +13,29 @@ pygame.font.init()
 PROGRAM_NAME = "TetriX"
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
-FALL_SPEED = 0.47
 
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
 HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
 
-# LEVELS
-ROWS_PER_LEVEL = 10
-LEVEL_SPEED_STEP = 0.03
+# SPEED and LEVELS
+ROWS_PER_LEVEL = 5
+FALL_SPEED = 0.45
+LEVEL_SPEED_STEP = 0.05
 MIN_FALL_SPEED = 0.05
 
 # SCREEN SIZE
 play_width = BOARD_SIZE[0] * BLOCK_SIZE   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
 play_height = BOARD_SIZE[1] * BLOCK_SIZE  # meaning 600 // 20 = 30 height per block
 
-s_width = play_width + 500
-s_height = play_height + 100
+s_width = play_width + 400
+s_height = play_height + 50
 
-top_left_x = (s_width - play_width) // 2
-top_left_y = s_height - play_height
+#top_left_x = (s_width - play_width) // 2
+top_left_x = 50
+top_left_y = (s_height - play_height) // 2
+
+dashboard_xy = (top_left_x + play_width + top_left_x, 10)
 
 # SHAPE FORMATS
 S = [['.....',
@@ -231,8 +234,8 @@ def get_shape():
 def draw_text_middle(text, size, color, surface, text_y = False):
     font = pygame.font.SysFont('comicsans', size, bold=True)
     label = font.render(text, 1, color)
-    text_y = top_left_y + play_height/2 - label.get_height()/2 if not text_y else text_y
-    surface.blit(label, (top_left_x + play_width/2 - (label.get_width() / 2), text_y))
+    text_y = s_height/2 - label.get_height()/2 if not text_y else text_y
+    surface.blit(label, (s_width/2 - label.get_width()/2, text_y))
     return text_y + label.get_height()
 
 def draw_grid(surface, row, col):
@@ -282,20 +285,25 @@ def draw_next_shape(shape, surface):
 
     surface.blit(label, (sx + 10, sy - 40))
 
-def draw_score(score, level, surface):
+def draw_score(score, level, lines, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Score', 1, (255, 255, 255))
     value = font.render(str(score), 1, (255, 255, 0))
     level_label = font.render('Level', 1, (255, 255, 255))
     level_value = font.render(str(level), 1, (255, 255, 0))
+    lines_label = font.render('Lines cleared', 1, (255, 255, 255))
+    lines_value = font.render(str(lines), 1, (255, 255, 0))
 
-    sx = top_left_x + play_width + 50
-    sy = top_left_y + 20
+    #sx = top_left_x + play_width + 50
+    sx = dashboard_xy[0]
+    sy = dashboard_xy[1] + 100
 
     surface.blit(label, (sx + 10, sy))
-    surface.blit(value, (sx + 10, sy + 40))
-    surface.blit(level_label, (sx + 10, sy + 80))
-    surface.blit(level_value, (sx + 10, sy + 120))
+    surface.blit(value, (sx + 10, sy + label.get_height()))
+    surface.blit(level_label, (sx + 10, sy + label.get_height() + value.get_height()))
+    surface.blit(level_value, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height()))
+    surface.blit(lines_label, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height()))
+    surface.blit(lines_value, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height() + lines_label.get_height()))
 
 def draw_window(surface):
     surface.fill((0,0,0))
@@ -303,7 +311,8 @@ def draw_window(surface):
     font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
     label = font.render(PROGRAM_NAME, 1, (255, 255, 255))
 
-    surface.blit(label, (top_left_x + play_width / 2 - (label.get_width() / 2), 10))
+    #surface.blit(label, ((s_width - top_left_x + play_width) / 2 - (label.get_width() / 2), 10))
+    surface.blit(label, dashboard_xy)
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
@@ -405,7 +414,7 @@ def main():
 
         draw_window(win)
         draw_next_shape(next_piece, win)
-        draw_score(score, level, win)
+        draw_score(score, level, total_cleared_rows, win)
         pygame.display.update()
 
         # Check if user lost
@@ -421,7 +430,7 @@ def main_menu():
     run = True
     while run:
         win.fill((0,0,0))
-        draw_text_middle('Press any key to begin.', 60, (255, 255, 255), win)
+        draw_text_middle('Press any key to begin.', 50, (255, 255, 255), win)
         pygame.display.update()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
