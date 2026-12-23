@@ -2,19 +2,23 @@ import pygame
 import random
 
 """
-10 x 20 square grid
-shapes: S, Z, I, O, J, L, T
-represented in order by 0 - 6
+Tetrix is a yet another clone of Tetris game with some modifications.
+10 x 20 square grid (10 columns, 20 rows) can be changed by changing board_size and block_size parameters
+shapes: S, Z, I, O, J, L, T shapes are represented in order by 0 - 6, square shape_size x shape_size
 """
 
 pygame.font.init()
 
 # GLOBALS VARS
-s_width = 800
-s_height = 700
-play_width = 300  # meaning 300 // 10 = 30 width per block
-play_height = 600  # meaning 600 // 20 = 20 height per blo ck
+program_name = "TetriX"
 block_size = 30
+board_size = (10, 20)
+
+play_width = board_size[0] * block_size   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
+play_height = board_size[1] * block_size  # meaning 600 // 20 = 30 height per block
+
+s_width = play_width + 500
+s_height = play_height + 100
 
 top_left_x = (s_width - play_width) // 2
 top_left_y = s_height - play_height
@@ -125,7 +129,7 @@ T = [['.....',
 shapes = [S, Z, I, O, J, L, T]
 shape_colors = [(0, 255, 0), (255, 0, 0), (0, 255, 255), (255, 255, 0), (255, 165, 0), (0, 0, 255), (128, 0, 128)]
 # index 0 - 6 represent shape
-
+shape_size = len(shapes[0][0])
 
 class Piece(object):
     rows = 20  # y
@@ -204,9 +208,9 @@ def draw_grid(surface, row, col):
     sx = top_left_x
     sy = top_left_y
     for i in range(row):
-        pygame.draw.line(surface, (128,128,128), (sx, sy+ i*30), (sx + play_width, sy + i * 30))  # horizontal lines
+        pygame.draw.line(surface, (128,128,128), (sx, sy + i * block_size), (sx + play_width, sy + i * block_size))  # horizontal lines
         for j in range(col):
-            pygame.draw.line(surface, (128,128,128), (sx + j * 30, sy), (sx + j * 30, sy + play_height))  # vertical lines
+            pygame.draw.line(surface, (128,128,128), (sx + j * block_size, sy), (sx + j * block_size, sy + play_height))  # vertical lines
 
 
 def clear_rows(grid, locked):
@@ -233,33 +237,33 @@ def clear_rows(grid, locked):
 
 
 def draw_next_shape(shape, surface):
-    font = pygame.font.SysFont('comicsans', 30)
+    font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Next Shape', 1, (255,255,255))
 
     sx = top_left_x + play_width + 50
-    sy = top_left_y + play_height/2 - 100
+    sy = top_left_y + play_height - block_size * shape_size
     format = shape.shape[shape.rotation % len(shape.shape)]
 
     for i, line in enumerate(format):
         row = list(line)
         for j, column in enumerate(row):
             if column == '0':
-                pygame.draw.rect(surface, shape.color, (sx + j*30, sy + i*30, 30, 30), 0)
+                pygame.draw.rect(surface, shape.color, (sx + j * block_size, sy + i * block_size, block_size, block_size), 0)
 
-    surface.blit(label, (sx + 10, sy- 30))
+    surface.blit(label, (sx + 10, sy - 40))
 
 
 def draw_window(surface):
     surface.fill((0,0,0))
     # Tetris Title
-    font = pygame.font.SysFont('comicsans', 60)
-    label = font.render('TETRIS', 1, (255,255,255))
+    font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
+    label = font.render(program_name, 1, (255,255,255))
 
-    surface.blit(label, (top_left_x + play_width / 2 - (label.get_width() / 2), 30))
+    surface.blit(label, (top_left_x + play_width / 2 - (label.get_width() / 2), 10))
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
-            pygame.draw.rect(surface, grid[i][j], (top_left_x + j* 30, top_left_y + i * 30, 30, 30), 0)
+            pygame.draw.rect(surface, grid[i][j], (top_left_x + j * block_size, top_left_y + i * block_size, block_size, block_size), 0)
 
     # draw grid and border
     draw_grid(surface, 20, 10)
@@ -368,12 +372,11 @@ def main_menu():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run = False
-
             if event.type == pygame.KEYDOWN:
                 main()
     pygame.quit()
 
 win = pygame.display.set_mode((s_width, s_height))
-pygame.display.set_caption('TetriX')
+pygame.display.set_caption(program_name)
 
 main_menu()  # start game
