@@ -19,6 +19,11 @@ FALL_SPEED = 0.47
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
 HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
 
+# LEVELS
+ROWS_PER_LEVEL = 10
+LEVEL_SPEED_STEP = 0.03
+MIN_FALL_SPEED = 0.05
+
 # SCREEN SIZE
 play_width = BOARD_SIZE[0] * BLOCK_SIZE   # meaning 10 * 30 = 00  # meaning 300 // 10 = 30 width per block
 play_height = BOARD_SIZE[1] * BLOCK_SIZE  # meaning 600 // 20 = 30 height per block
@@ -158,6 +163,17 @@ def hard_drop_score(cells):
     return max(cells, 0) * HARD_DROP_POINTS
 
 
+def calculate_level(total_cleared_rows):
+    """Возвращает текущий уровень (от 1). +1 за каждые ROWS_PER_LEVEL рядов."""
+    return 1 + total_cleared_rows // ROWS_PER_LEVEL
+
+
+def calculate_fall_speed(level):
+    """Возвращает скорость падения для уровня. Минимум MIN_FALL_SPEED."""
+    speed = FALL_SPEED - (level - 1) * LEVEL_SPEED_STEP
+    return max(speed, MIN_FALL_SPEED)
+
+
 def create_grid(locked_positions={}):
     grid = [[(0,0,0) for x in range(10)] for x in range(20)]
 
@@ -266,16 +282,20 @@ def draw_next_shape(shape, surface):
 
     surface.blit(label, (sx + 10, sy - 40))
 
-def draw_score(score, surface):
+def draw_score(score, level, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Score', 1, (255, 255, 255))
     value = font.render(str(score), 1, (255, 255, 0))
+    level_label = font.render('Level', 1, (255, 255, 255))
+    level_value = font.render(str(level), 1, (255, 255, 0))
 
     sx = top_left_x + play_width + 50
     sy = top_left_y + 20
 
     surface.blit(label, (sx + 10, sy))
     surface.blit(value, (sx + 10, sy + 40))
+    surface.blit(level_label, (sx + 10, sy + 80))
+    surface.blit(level_value, (sx + 10, sy + 120))
 
 def draw_window(surface):
     surface.fill((0,0,0))
@@ -308,14 +328,17 @@ def main():
     clock = pygame.time.Clock()
     fall_time = 0
     score = 0
+    total_cleared_rows = 0
 
     while run:
         grid = create_grid(locked_positions)
         fall_time += clock.get_rawtime()
         clock.tick()
 
+        level = calculate_level(total_cleared_rows)
+
         # PIECE FALLING CODE
-        if fall_time/1000 >= FALL_SPEED:
+        if fall_time/1000 >= calculate_fall_speed(level):
             fall_time = 0
             current_piece.y += 1
             if not (valid_space(current_piece, grid)) and current_piece.y > 0:
@@ -377,11 +400,12 @@ def main():
 
             # проверяем заполненные ряды и начисляем очки
             cleared = clear_rows(grid, locked_positions)
+            total_cleared_rows += cleared
             score += line_clear_score(cleared)
 
         draw_window(win)
         draw_next_shape(next_piece, win)
-        draw_score(score, win)
+        draw_score(score, level, win)
         pygame.display.update()
 
         # Check if user lost
