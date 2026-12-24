@@ -179,7 +179,8 @@ def calculate_fall_speed(level):
     return max(speed, MIN_FALL_SPEED)
 
 
-def create_grid(locked_positions={}):
+def create_grid(locked_positions=None):
+    locked_positions = locked_positions if locked_positions else {}
     grid = [[(0,0,0) for x in range(10)] for x in range(20)]
 
     for i in range(len(grid)):
@@ -240,6 +241,7 @@ def draw_text_middle(text, size, color, surface, text_y = None):
     surface.blit(label, (s_width/2 - label.get_width()/2, text_y))
     return text_y + label.get_height()
 
+
 def draw_grid(surface, row, col):
     sx = top_left_x
     sy = top_left_y
@@ -252,6 +254,7 @@ def draw_grid(surface, row, col):
 def clear_rows(grid, locked):
     # need to see if row is clear the shift every other row above down one
     inc = 0
+    ind = 0
     for i in range(len(grid)-1,-1,-1):
         row = grid[i]
         if (0, 0, 0) not in row:
