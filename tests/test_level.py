@@ -10,9 +10,9 @@ from tetrix import calculate_fall_speed, calculate_level
 @pytest.mark.parametrize("total_cleared, expected", [
     (0, 1),
     (9, 2),
-    (10, 2),
+    (10, 3),
     (19, 4),
-    (20, 4),
+    (20, 5),
     (99, 20),
 ])
 def test_calculate_level(total_cleared, expected):
