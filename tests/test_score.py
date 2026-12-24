@@ -1,8 +1,10 @@
 import os
+
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pytest
-from tetrix import line_clear_score, hard_drop_score
+
+from tetrix import hard_drop_score, line_clear_score
 
 
 @pytest.mark.parametrize("rows, expected", [

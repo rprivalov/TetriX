@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-import pygame
 import random
 import sys
+
+import pygame
 
 """
 Tetrix is a yet another clone of Tetris game with some modifications.
@@ -148,7 +149,7 @@ shape_colors = [(0, 255, 0), (255, 0, 0), (0, 255, 255), (255, 255, 0), (255, 16
 shape_size = len(shapes[0][0])
 
 
-class Piece(object):
+class Piece:
     rows = 20  # y
     columns = 10  # x
 

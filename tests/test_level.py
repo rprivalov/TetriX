@@ -1,8 +1,10 @@
 import os
+
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pytest
-from tetrix import calculate_level, calculate_fall_speed
+
+from tetrix import calculate_fall_speed, calculate_level
 
 
 @pytest.mark.parametrize("total_cleared, expected", [
