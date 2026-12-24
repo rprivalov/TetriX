@@ -20,11 +20,11 @@ def test_calculate_level(total_cleared, expected):
 
 
 @pytest.mark.parametrize("level, expected", [
-    (1, 0.47),
-    (2, 0.44),
-    (14, 0.08),
-    (15, 0.05),
-    (16, 0.05),
+    (1, 0.45),
+    (2, 0.40),
+    (8, 0.10),
+    (9, 0.05),
+    (10, 0.05),
     (20, 0.05),
 ])
 def test_calculate_fall_speed(level, expected):
