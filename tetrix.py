@@ -292,9 +292,9 @@ def draw_next_shape(shape, surface):
 
 def draw_score(score, level, lines, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
-    label = font.render('Score', 1, (255, 255, 255))
+    label = font.render('Yours Score', 1, (255, 255, 255))
     value = font.render(str(score), 1, (255, 255, 0))
-    level_label = font.render('Level', 1, (255, 255, 255))
+    level_label = font.render('Current Level', 1, (255, 255, 255))
     level_value = font.render(str(level), 1, (255, 255, 0))
     lines_label = font.render('Lines cleared', 1, (255, 255, 255))
     lines_value = font.render(str(lines), 1, (255, 255, 0))
@@ -427,7 +427,7 @@ def main():
             run = False
 
     score_text_y = draw_text_middle("Game Over!", 60, (255, 255, 255), win)
-    draw_text_middle(f"Your Score: {score}", 40, (255, 255, 255), win, score_text_y)
+    draw_text_middle(f"Yours Score: {score}", 40, (255, 255, 255), win, score_text_y)
     pygame.display.update()
     pygame.time.delay(2000)
 
