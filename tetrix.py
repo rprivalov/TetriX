@@ -222,8 +222,6 @@ def check_lost(positions):
 
 
 def get_shape():
-    global shapes, shape_colors
-
     return Piece(5, 0, random.choice(shapes))
 
 
@@ -281,9 +279,9 @@ def draw_next_shape(shape, surface):
 
     sx = top_left_x + play_width + 50
     sy = top_left_y + play_height - BLOCK_SIZE * shape_size
-    format = shape.shape[shape.rotation % len(shape.shape)]
+    form = shape.shape[shape.rotation % len(shape.shape)]
 
-    for i, line in enumerate(format):
+    for i, line in enumerate(form):
         row = list(line)
         for j, column in enumerate(row):
             if column == '0':
