@@ -16,6 +16,7 @@ pygame.font.init()
 PROGRAM_NAME = "TetriX"
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
+EMPTY = (0, 0, 0)
 
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
@@ -179,24 +180,22 @@ def calculate_fall_speed(level):
     speed = FALL_SPEED - (level - 1) * LEVEL_SPEED_STEP
     return max(speed, MIN_FALL_SPEED)
 
-
 def create_grid(locked_positions=None):
-    locked_positions = locked_positions if locked_positions else {}
-    grid = [[(0,0,0) for x in range(10)] for x in range(20)]
+    locked_positions = locked_positions or {}
+    cols, rows = BOARD_SIZE
+    grid = [[EMPTY] * cols for _ in range(rows)]
 
-    for i in range(len(grid)):
-        for j in range(len(grid[i])):
-            if (j,i) in locked_positions:
-                c = locked_positions[(j,i)]
-                grid[i][j] = c
+    for (x, y), color in locked_positions.items():
+        if 0 <= x < cols and 0 <= y < rows:
+            grid[y][x] = color
     return grid
 
 
-def convert_shape_format(shape):
+def convert_shape_form(shape):
     positions = []
-    format = shape.shape[shape.rotation % len(shape.shape)]
+    form = shape.shape[shape.rotation % len(shape.shape)]
 
-    for i, line in enumerate(format):
+    for i, line in enumerate(form):
         row = list(line)
         for j, column in enumerate(row):
             if column == '0':
@@ -209,21 +208,14 @@ def convert_shape_format(shape):
 
 
 def valid_space(shape, grid):
-    accepted_positions = [[(j, i) for j in range(10) if grid[i][j] == (0,0,0)] for i in range(20)]
-    accepted_positions = [j for sub in accepted_positions for j in sub]
-    formatted = convert_shape_format(shape)
-
-    for pos in formatted:
-        if pos not in accepted_positions:
-            if pos[1] > -1:
-                return False
-
-    return True
+    cols, rows = BOARD_SIZE
+    accepted = {(j, i) for i in range(rows) for j in range(cols) if grid[i][j] == EMPTY}
+    return all(pos in accepted or pos[1] < 0 for pos in convert_shape_form(shape))
 
 
 def check_lost(positions):
     for pos in positions:
-        x, y = pos
+        _x, y = pos
         if y < 1:
             return True
     return False
@@ -253,27 +245,35 @@ def draw_grid(surface, row, col):
 
 
 def clear_rows(grid, locked):
-    # need to see if row is clear the shift every other row above down one
-    inc = 0
-    ind = 0
-    for i in range(len(grid)-1,-1,-1):
-        row = grid[i]
-        if (0, 0, 0) not in row:
-            inc += 1
-            # add positions to remove from locked
-            ind = i
-            for j in range(len(row)):
-                try:
-                    del locked[(j, i)]
-                except:
-                    continue
-    if inc > 0:
-        for key in sorted(list(locked), key=lambda x: x[1])[::-1]:
-            x, y = key
-            if y < ind:
-                newKey = (x, y + inc)
-                locked[newKey] = locked.pop(key)
-    return inc # return rows cleared
+    """Возвращает количество очищенных рядов. Аргументы: grid для проверки и словарь locked, который функция изменяет на месте."""
+    # Собирает номера строк, в которых нет пустых клеток.
+    full_rows = [i for i, row in enumerate(grid) if EMPTY not in row]
+
+    # Если заполненных рядов нет, пустой список считается ложным, и функция сразу возвращает 0.
+    if not full_rows:
+        return 0
+
+    # Для каждого заполненного ряда проходит по всем столбцам и удаляет клетку (x, y) из locked
+    for y in full_rows:
+        for x in range(len(grid[y])):
+            locked.pop((x, y), None)
+
+    new_locked = {}
+    for (x, y), color in locked.items():
+        # Считает, сколько очищенных рядов находится ниже текущей клетки
+        # (r > y, потому что нижние ряды имеют бо́льшие номера). Именно на столько клетка должна опуститься.
+        # Пример: при full_rows = [17, 19] клетка в ряду 15 опускается на 2,
+        # клетка в ряду 18 (между очищенными) — на 1, клетка в ряду 10 — тоже на 2.
+        shift = sum(1 for r in full_rows if r > y)
+        # Записывает клетку на новое место: тот же столбец x, строка y + shift. Цвет сохраняется.
+        new_locked[(x, y + shift)] = color
+
+    # Очищает исходный словарь и копирует в него новые позиции.
+    locked.clear()
+    locked.update(new_locked)
+    # Возвращает количество очищенных рядов, которое используется для начисления очков (LINE_SCORES).
+    return len(full_rows)
+
 
 def draw_next_shape(shape, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
@@ -311,7 +311,7 @@ def draw_score(score, level, lines, surface):
     surface.blit(lines_label, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height()))
     surface.blit(lines_value, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height() + lines_label.get_height()))
 
-def draw_window(surface):
+def draw_window(surface, grid):
     surface.fill((0,0,0))
     # Tetris Title
     font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
@@ -331,11 +331,6 @@ def draw_window(surface):
 
 
 def main():
-    global grid
-
-    locked_positions = {}  # (x,y):(255,0,0)
-    grid = create_grid(locked_positions)
-
     change_piece = False
     run = True
     current_piece = get_shape()
@@ -344,6 +339,7 @@ def main():
     fall_time = 0
     score = 0
     total_cleared_rows = 0
+    locked_positions = {}  # (x,y):(255,0,0)
 
     while run:
         grid = create_grid(locked_positions)
@@ -396,7 +392,7 @@ def main():
                     score += hard_drop_score(dropped)
                     change_piece = True
 
-        shape_pos = convert_shape_format(current_piece)
+        shape_pos = convert_shape_form(current_piece)
 
         # add piece to the grid for drawing
         for i in range(len(shape_pos)):
@@ -418,7 +414,7 @@ def main():
             total_cleared_rows += cleared
             score += line_clear_score(cleared)
 
-        draw_window(win)
+        draw_window(win, grid)
         draw_next_shape(next_piece, win)
         draw_score(score, level, total_cleared_rows, win)
         pygame.display.update()
@@ -445,9 +441,8 @@ def main_menu():
                 main()
     pygame.quit()
 
-win = pygame.display.set_mode((s_width, s_height))
-pygame.display.set_caption(PROGRAM_NAME)
-
-# Start game
+# Main game loop. Start game
 if __name__ == '__main__':
+    win = pygame.display.set_mode((s_width, s_height))
+    pygame.display.set_caption(PROGRAM_NAME)
     main_menu()
