@@ -1,5 +1,7 @@
+#!/usr/bin/env python3
 import pygame
 import random
+import sys
 
 """
 Tetrix is a yet another clone of Tetris game with some modifications.
@@ -231,7 +233,7 @@ def get_shape():
     return Piece(5, 0, random.choice(shapes))
 
 
-def draw_text_middle(text, size, color, surface, text_y = False):
+def draw_text_middle(text, size, color, surface, text_y = None):
     font = pygame.font.SysFont('comicsans', size, bold=True)
     label = font.render(text, 1, color)
     text_y = s_height/2 - label.get_height()/2 if not text_y else text_y
@@ -358,7 +360,7 @@ def main():
             if event.type == pygame.QUIT:
                 run = False
                 pygame.display.quit()
-                quit()
+                sys.exit()
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_LEFT:
@@ -421,7 +423,7 @@ def main():
         if check_lost(locked_positions):
             run = False
 
-    score_text_y = draw_text_middle(f"Game Over!", 60, (255, 255, 255), win)
+    score_text_y = draw_text_middle("Game Over!", 60, (255, 255, 255), win)
     draw_text_middle(f"Your Score: {score}", 40, (255, 255, 255), win, score_text_y)
     pygame.display.update()
     pygame.time.delay(2000)
