@@ -17,6 +17,7 @@ PROGRAM_NAME = "TetriX"
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
 EMPTY = (0, 0, 0)
+PAUSE_TEXT_COLOR = (255, 255, 255)
 
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
@@ -180,6 +181,18 @@ def calculate_fall_speed(level):
     speed = FALL_SPEED - (level - 1) * LEVEL_SPEED_STEP
     return max(speed, MIN_FALL_SPEED)
 
+
+def toggle_paused(paused):
+    """Переключает состояние паузы."""
+    return not paused
+
+
+def advance_fall_time(paused, fall_time, delta_ms):
+    """На паузе возвращает 0, иначе fall_time + delta_ms."""
+    if paused:
+        return 0.0
+    return fall_time + delta_ms
+
 def create_grid(locked_positions=None):
     locked_positions = locked_positions or {}
     cols, rows = BOARD_SIZE
@@ -289,6 +302,11 @@ def draw_next_shape(shape, surface):
 
     surface.blit(label, (sx + 10, sy - 40))
 
+
+def draw_pause_overlay(surface):
+    """Рисует надпись 'Paused' по центру экрана."""
+    draw_text_middle("Paused", 60, PAUSE_TEXT_COLOR, surface)
+
 def draw_score(score, level, lines, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Yours Score', 1, (255, 255, 255))
@@ -337,11 +355,12 @@ def main():
     fall_time = 0
     score = 0
     total_cleared_rows = 0
+    paused = False
     locked_positions = {}  # (x,y):(255,0,0)
 
     while run:
         grid = create_grid(locked_positions)
-        fall_time += clock.get_rawtime()
+        fall_time = advance_fall_time(paused, fall_time, clock.get_rawtime())
         clock.tick()
 
         level = calculate_level(total_cleared_rows)
@@ -361,34 +380,39 @@ def main():
                 sys.exit()
 
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_LEFT:
-                    current_piece.x -= 1
-                    if not valid_space(current_piece, grid):
-                        current_piece.x += 1
-                elif event.key == pygame.K_RIGHT:
-                    current_piece.x += 1
-                    if not valid_space(current_piece, grid):
+                if event.key == pygame.K_p:
+                    paused = toggle_paused(paused)
+                    continue
+
+                if not paused:
+                    if event.key == pygame.K_LEFT:
                         current_piece.x -= 1
-                elif event.key == pygame.K_UP:
-                    # rotate shape
-                    current_piece.rotation = (current_piece.rotation + 1) % len(current_piece.shape)
-                    if not valid_space(current_piece, grid):
-                        current_piece.rotation = (current_piece.rotation - 1) % len(current_piece.shape)
-                if event.key == pygame.K_DOWN:
-                    # move shape down
-                    current_piece.y += 1
-                    if not valid_space(current_piece, grid):
-                        current_piece.y -= 1
-                if event.key == pygame.K_SPACE:
-                    # hard drop: опустить до упора и зафиксировать сразу
-                    dropped = 0
-                    while valid_space(current_piece, grid):
+                        if not valid_space(current_piece, grid):
+                            current_piece.x += 1
+                    elif event.key == pygame.K_RIGHT:
+                        current_piece.x += 1
+                        if not valid_space(current_piece, grid):
+                            current_piece.x -= 1
+                    elif event.key == pygame.K_UP:
+                        # rotate shape
+                        current_piece.rotation = (current_piece.rotation + 1) % len(current_piece.shape)
+                        if not valid_space(current_piece, grid):
+                            current_piece.rotation = (current_piece.rotation - 1) % len(current_piece.shape)
+                    if event.key == pygame.K_DOWN:
+                        # move shape down
                         current_piece.y += 1
-                        dropped += 1
-                    current_piece.y -= 1
-                    dropped -= 1
-                    score += hard_drop_score(dropped)
-                    change_piece = True
+                        if not valid_space(current_piece, grid):
+                            current_piece.y -= 1
+                    if event.key == pygame.K_SPACE:
+                        # hard drop: опустить до упора и зафиксировать сразу
+                        dropped = 0
+                        while valid_space(current_piece, grid):
+                            current_piece.y += 1
+                            dropped += 1
+                        current_piece.y -= 1
+                        dropped -= 1
+                        score += hard_drop_score(dropped)
+                        change_piece = True
 
         shape_pos = convert_shape_form(current_piece)
 
@@ -415,6 +439,8 @@ def main():
         draw_window(win, grid)
         draw_next_shape(next_piece, win)
         draw_score(score, level, total_cleared_rows, win)
+        if paused:
+            draw_pause_overlay(win)
         pygame.display.update()
 
         # Check if user lost
