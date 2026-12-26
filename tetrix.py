@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import json
+import os
 import random
 import sys
 
@@ -22,6 +24,9 @@ PAUSE_TEXT_COLOR = (255, 255, 255)
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
 HARD_DROP_POINTS = 2  # очков за каждую клетку при hard drop
+HIGHSCORE_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "tetrix_highscore.json"
+)  # файл рекорда
 
 # SPEED and LEVELS
 ROWS_PER_LEVEL = 5
@@ -40,7 +45,8 @@ s_height = play_height + 50
 top_left_x = 50
 top_left_y = (s_height - play_height) // 2
 
-dashboard_xy = (top_left_x + play_width + top_left_x, 10)
+title_xy = (top_left_x + play_width + top_left_x, 10)
+dashb_xy = (title_xy[0] + 10, title_xy[1] + 100)
 
 # SHAPE FORMATS
 S = [['.....',
@@ -182,6 +188,34 @@ def calculate_fall_speed(level):
     return max(speed, MIN_FALL_SPEED)
 
 
+def read_highscore(filepath=HIGHSCORE_FILE):
+    """Считывает рекорд из JSON-файла. При отсутствии или повреждении возвращает 0."""
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return 0
+        value = data.get("high_score")
+        if not isinstance(value, int) or isinstance(value, bool):
+            return 0
+        if value < 0:
+            return 0
+        return value
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, TypeError, OSError):
+        return 0
+
+
+def save_highscore(score, filepath=HIGHSCORE_FILE):
+    """Сохраняет рекорд, только если новый счёт выше текущего."""
+    current = read_highscore(filepath)
+    if score > current:
+        try:
+            with open(filepath, "w", encoding="utf-8") as f:
+                json.dump({"high_score": score}, f)
+        except OSError:
+            pass
+
+
 def toggle_paused(paused):
     """Переключает состояние паузы."""
     return not paused
@@ -290,51 +324,56 @@ def draw_next_shape(shape, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     label = font.render('Next Shape', 1, (255,255,255))
 
-    sx = top_left_x + play_width + 50
-    sy = top_left_y + play_height - BLOCK_SIZE * shape_size
+    sx = dashb_xy[0]
+    sy = dashb_xy[1] + label.get_height() * 8
+#    sx = top_left_x + play_width + 50
+#    sy = top_left_y + play_height - BLOCK_SIZE * shape_size
+    surface.blit(label, (sx, sy))
     form = shape.shape[shape.rotation % len(shape.shape)]
-
+    sy += label.get_height()
     for i, line in enumerate(form):
         row = list(line)
         for j, column in enumerate(row):
             if column == '0':
                 pygame.draw.rect(surface, shape.color, (sx + j * BLOCK_SIZE, sy + i * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), 0)
 
-    surface.blit(label, (sx + 10, sy - 40))
-
 
 def draw_pause_overlay(surface):
     """Рисует надпись 'Paused' по центру экрана."""
     draw_text_middle("Paused", 60, PAUSE_TEXT_COLOR, surface)
 
-def draw_score(score, level, lines, surface):
+def draw_score(score, level, lines, high_score, surface):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
-    label = font.render('Yours Score', 1, (255, 255, 255))
-    value = font.render(str(score), 1, (255, 255, 0))
+    score_label = font.render('Yours Score', 1, (255, 255, 255))
+    score_value = font.render(str(score), 1, (255, 255, 0))
     level_label = font.render('Current Level', 1, (255, 255, 255))
     level_value = font.render(str(level), 1, (255, 255, 0))
     lines_label = font.render('Lines cleared', 1, (255, 255, 255))
     lines_value = font.render(str(lines), 1, (255, 255, 0))
+    hs_label = font.render('High Score', 1, (255, 255, 255))
+    hs_value = font.render(str(max(high_score, score)), 1, (255, 255, 0))
 
     #sx = top_left_x + play_width + 50
-    sx = dashboard_xy[0]
-    sy = dashboard_xy[1] + 100
+    sx = dashb_xy[0]
+    sy = dashb_xy[1]
 
-    surface.blit(label, (sx + 10, sy))
-    surface.blit(value, (sx + 10, sy + label.get_height()))
-    surface.blit(level_label, (sx + 10, sy + label.get_height() + value.get_height()))
-    surface.blit(level_value, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height()))
-    surface.blit(lines_label, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height()))
-    surface.blit(lines_value, (sx + 10, sy + label.get_height() + value.get_height() + level_label.get_height() + level_value.get_height() + lines_label.get_height()))
+    surface.blit(hs_label, (sx, sy))
+    surface.blit(hs_value, (sx, sy + hs_label.get_height()))
+    surface.blit(score_label, (sx, sy + hs_label.get_height() + hs_value.get_height()))
+    surface.blit(score_value, (sx, sy + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
+    surface.blit(level_label, (sx, sy + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
+    surface.blit(level_value, (sx, sy + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
+    surface.blit(lines_label, (sx, sy + level_value.get_height() + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
+    surface.blit(lines_value, (sx, sy + lines_label.get_height() + level_value.get_height() + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
 
 def draw_window(surface, grid):
     surface.fill((0,0,0))
-    # Tetris Title
+    # TetriX Title
     font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
     label = font.render(PROGRAM_NAME, 1, (255, 255, 255))
 
     #surface.blit(label, ((s_width - top_left_x + play_width) / 2 - (label.get_width() / 2), 10))
-    surface.blit(label, dashboard_xy)
+    surface.blit(label, title_xy)
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
@@ -357,6 +396,7 @@ def main():
     total_cleared_rows = 0
     paused = False
     locked_positions = {}  # (x,y):(255,0,0)
+    high_score = read_highscore()
 
     while run:
         grid = create_grid(locked_positions)
@@ -375,8 +415,9 @@ def main():
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
+                save_highscore(score)
                 run = False
-                pygame.display.quit()
+                pygame.quit()
                 sys.exit()
 
             if event.type == pygame.KEYDOWN:
@@ -438,13 +479,14 @@ def main():
 
         draw_window(win, grid)
         draw_next_shape(next_piece, win)
-        draw_score(score, level, total_cleared_rows, win)
+        draw_score(score, level, total_cleared_rows, high_score, win)
         if paused:
             draw_pause_overlay(win)
         pygame.display.update()
 
         # Check if user lost
         if check_lost(locked_positions):
+            save_highscore(score)
             run = False
 
     score_text_y = draw_text_middle("Game Over!", 60, (255, 255, 255), win)
