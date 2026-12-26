@@ -11,6 +11,11 @@
 - Установка: pip install -r requirements-dev.txt
 - Запуск игры: python tetrix.py
 - Запуск тестов: pytest
+- ## Команды
+- Установка: pip install -r requirements-dev.txt
+- Запуск игры: python tetrix.py
+- Запуск тестов: pytest
+- Оболочка: Windows PowerShell. Несколько команд в одной строке соединять через `;`, оператор `&&` не работает.
 
 ## Структура
 - Весь код в tetrix.py. Разбивка на модули только после моего согласования:
