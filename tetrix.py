@@ -20,15 +20,30 @@ pygame.font.init()
 SETTINGS_WIN_W = 700
 SETTINGS_WIN_H = 650
 SCREEN_MARGIN = 50
+SETTINGS_NAME_X = 210    # колонка названий
+SETTINGS_VALUE_X = 410   # колонка значений
+SETTINGS_HINT_X = 515    # подсказка справа от выбранной строки
+SETTINGS_SLOT_STEP = 45  # шаг строк таблицы, px
+CHECKBOX_SIZE = 20
+GAME_OVER_TIMEOUT_MS = 30000   # сколько держать надпись конца игры
+GAME_OVER_KEY_GUARD_MS = 500   # клавиши сразу после проигрыша не считаются
 START_BUTTON_RECT = None  # инициализируется после pygame.init()
 
 # GLOBALS CONSTANT and VARS
 PROGRAM_NAME = "TetriX"
-VERSION = "1.0"  # <major>.<minor>, совпадает с тегом v<VERSION>
+VERSION = "1.1"  # <major>.<minor>, совпадает с тегом v<VERSION>
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
 EMPTY = (0, 0, 0)
 PAUSE_TEXT_COLOR = (255, 255, 255)
+
+# ИГРОВАЯ ПАНЕЛЬ: места для надписей
+PANEL_SLOTS = 10       # места 1..10 для текста
+NEXT_SHAPE_SLOT = 11   # место под следующую фигуру
+PANEL_SLOT_STEP = 37   # шаг между местами, px
+PREVIEW_CELLS = 4      # сторона области следующей фигуры, клеток
+PANEL_LABEL_COLOR = (255, 255, 255)
+PANEL_VALUE_COLOR = (255, 255, 0)
 
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
@@ -103,6 +118,13 @@ STRINGS = {
         "hint_start": "Enter Start",
         "hint_quit": "Esc Quit",
         "warning_screen": "Warning: window may not fit on screen",
+        "high_score": "High Score",
+        "your_score": "Your Score",
+        "level": "Current Level",
+        "lines": "Lines cleared",
+        "next_shape": "Next Shape",
+        "paused": "Paused",
+        "game_over": "Game Over!",
     },
 }
 
@@ -506,6 +528,113 @@ def get_shape(config):
     return Piece(config["board_width"] // 2, 0, random.choice(shapes))
 
 
+def resolve_slot(pointer: int, slot=None, count: int = PANEL_SLOTS,
+                 reserved: tuple = (NEXT_SHAPE_SLOT,)) -> tuple:
+    """Возвращает (номер места, новый указатель).
+
+    Без slot занимает место pointer. Явный номер 1..count переставляет
+    указатель за него, место из reserved указатель не меняет.
+    """
+    if slot is None:
+        if not 1 <= pointer <= count:
+            raise ValueError(f"свободных мест нет: {pointer} из {count}")
+        return pointer, pointer + 1
+    if isinstance(slot, bool) or not isinstance(slot, int):
+        raise ValueError(f"номер места должен быть целым: {slot!r}")
+    if slot in reserved:
+        return slot, pointer
+    if not 1 <= slot <= count:
+        raise ValueError(f"номер места вне диапазона 1..{count}: {slot}")
+    return slot, slot + 1
+
+
+def slot_position(slot: int, origin: tuple, step: int) -> tuple:
+    """Координаты (x, y) места с номером slot."""
+    x, y = origin
+    return (x, y + (slot - 1) * step)
+
+
+def center_in_rect(size: tuple, rect: tuple) -> tuple:
+    """Левый верхний угол объекта size, отцентрированного в rect (x, y, w, h)."""
+    width, height = size
+    x, y, rect_w, rect_h = rect
+    return (x + (rect_w - width) // 2, y + (rect_h - height) // 2)
+
+
+def preview_area(x: int, y: int, label_width: int, block_size: int) -> tuple:
+    """Область следующей фигуры (x, y, w, h) по центру под надписью."""
+    side = PREVIEW_CELLS * block_size
+    return (x + (label_width - side) // 2, y, side, side)
+
+
+def shape_offset(form: list, block_size: int, area: tuple) -> tuple:
+    """Начало сетки фигуры, при котором занятые клетки стоят по центру area."""
+    cells = [(j, i) for i, line in enumerate(form)
+             for j, cell in enumerate(line) if cell == '0']
+    columns = [j for j, _ in cells]
+    rows = [i for _, i in cells]
+    size = ((max(columns) - min(columns) + 1) * block_size,
+            (max(rows) - min(rows) + 1) * block_size)
+    x, y = center_in_rect(size, area)
+    return (x - min(columns) * block_size, y - min(rows) * block_size)
+
+
+def pause_position(size: tuple, field: tuple) -> tuple:
+    """Позиция надписи паузы по центру поля, не левее края окна."""
+    x, y = center_in_rect(size, field)
+    return (max(x, 0), y)
+
+
+def settings_field_positions(slot: int, top: int) -> tuple:
+    """Позиции названия и значения в строке slot таблицы настроек."""
+    return (slot_position(slot, (SETTINGS_NAME_X, top), SETTINGS_SLOT_STEP),
+            slot_position(slot, (SETTINGS_VALUE_X, top), SETTINGS_SLOT_STEP))
+
+
+def settings_hint_key(selected: int, fields: list) -> str:
+    """Ключ подсказки для выбранной строки; за последним полем идёт кнопка."""
+    if selected >= len(fields):
+        return "hint_start"
+    step = fields[selected][1]
+    return "hint_toggle" if step is None else "hint_change"
+
+
+def game_over_finished(elapsed_ms: int, key_pressed: bool) -> bool:
+    """True, когда пора убрать надпись конца игры."""
+    if elapsed_ms >= GAME_OVER_TIMEOUT_MS:
+        return True
+    return key_pressed and elapsed_ms >= GAME_OVER_KEY_GUARD_MS
+
+
+class SlotCursor:
+    """Указатель мест. Сбрасывается в начале каждого кадра."""
+
+    def __init__(self, count: int = PANEL_SLOTS, reserved: tuple = (NEXT_SHAPE_SLOT,)):
+        self.count = count
+        self.reserved = reserved
+        self.pointer = 1
+
+    def reset(self) -> None:
+        self.pointer = 1
+
+    def take(self, slot=None) -> int:
+        """Занимает место и возвращает его номер."""
+        slot, self.pointer = resolve_slot(self.pointer, slot, self.count, self.reserved)
+        return slot
+
+
+PANEL_CURSOR = SlotCursor()
+
+
+def draw_slot_text(surface, text, font, cursor, origin, step,
+                   slot=None, color=PANEL_LABEL_COLOR):
+    """Рисует надпись на своём месте. Возвращает (x, y) под надписью."""
+    x, y = slot_position(cursor.take(slot), origin, step)
+    label = font.render(text, 1, color)
+    surface.blit(label, (x, y))
+    return (x, y + label.get_height())
+
+
 def draw_text_middle(surface, text, size, color, text_y=None, config=None):
     font = pygame.font.SysFont('comicsans', size, bold=True)
     label = font.render(text, 1, color)
@@ -515,7 +644,13 @@ def draw_text_middle(surface, text, size, color, text_y=None, config=None):
     else:
         sw, sh = s_width, s_height
     text_y = sh/2 - label.get_height()/2 if not text_y else text_y
-    surface.blit(label, (sw/2 - label.get_width()/2, text_y))
+    if config is None:
+        text_x = sw/2 - label.get_width()/2
+    else:
+        field = (config["top_left_x"], config["top_left_y"],
+                 config["play_width"], config["play_height"])
+        text_x = pause_position(label.get_size(), field)[0]
+    surface.blit(label, (text_x, text_y))
     return text_y + label.get_height()
 
 
@@ -570,18 +705,15 @@ def clear_rows(grid, locked):
 
 def draw_next_shape(surface, shape, config=None):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
-    label = font.render('Next Shape', 1, (255,255,255))
     if config is None:
-        sx = dashb_xy[0]
-        sy = dashb_xy[1] + label.get_height() * 8
-        bs = BLOCK_SIZE
+        origin, bs = dashb_xy, BLOCK_SIZE
     else:
-        sx = config["dashb_xy"][0]
-        sy = config["dashb_xy"][1] + label.get_height() * 8
-        bs = config["block_size"]
-    surface.blit(label, (sx, sy))
+        origin, bs = config["dashb_xy"], config["block_size"]
+    sx, sy = draw_slot_text(surface, tr("next_shape"), font, PANEL_CURSOR,
+                            origin, PANEL_SLOT_STEP, slot=NEXT_SHAPE_SLOT)
     form = shape.shape[shape.rotation % len(shape.shape)]
-    sy += label.get_height()
+    area = preview_area(sx, sy, font.size(tr("next_shape"))[0], bs)
+    sx, sy = shape_offset(form, bs, area)
     for i, line in enumerate(form):
         row = list(line)
         for j, column in enumerate(row):
@@ -589,71 +721,95 @@ def draw_next_shape(surface, shape, config=None):
                 pygame.draw.rect(surface, shape.color, (sx + j * bs, sy + i * bs, bs, bs), 0)
 
 
-def draw_pause_overlay(surface):
-    """Рисует надпись 'Paused' по центру экрана."""
-    draw_text_middle(surface, "Paused", 60, PAUSE_TEXT_COLOR)
+def draw_pause_overlay(surface, config=None):
+    """Рисует надпись 'Paused' по центру игрового поля."""
+    font = pygame.font.SysFont('comicsans', 60, bold=True)
+    label = font.render(tr("paused"), 1, PAUSE_TEXT_COLOR)
+    if config is None:
+        field = (top_left_x, top_left_y, play_width, play_height)
+    else:
+        field = (config["top_left_x"], config["top_left_y"],
+                 config["play_width"], config["play_height"])
+    surface.blit(label, pause_position(label.get_size(), field))
 
-def draw_title(surface, xy):
+def draw_title(surface, xy, center_x=None):
     # TetriX Title
     font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
     label = font.render(PROGRAM_NAME, 1, (255, 255, 255))
+    if center_x is not None:
+        xy = (center_x - label.get_width() // 2, xy[1])
     surface.blit(label, xy)
     return (label.get_width(), label.get_height())
+
+def draw_checkbox(surface, xy, checked, color):
+    """Рисует квадрат, при checked с галочкой."""
+    x, y = xy
+    size = CHECKBOX_SIZE
+    pygame.draw.rect(surface, color, (x, y, size, size), 2)
+    if checked:
+        points = [(x + 4, y + size // 2), (x + size // 2 - 1, y + size - 5),
+                  (x + size - 4, y + 4)]
+        pygame.draw.lines(surface, color, False, points, 3)
+
 
 def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
     """Рисует экран настроек. Все тексты через tr()."""
     # Заголовок
     font = pygame.font.SysFont('comicsans', 40, bold=True)
     label = font.render(tr("settings"), 1, (255, 255, 255))
-    x = SETTINGS_WIN_W // 2 - label.get_width() // 2
+    center_x = SETTINGS_WIN_W // 2
+    x = center_x - label.get_width() // 2
     y = 10
-    (w, h) = draw_title(surface, (x, y))
+    (w, h) = draw_title(surface, (x, y), center_x)
     y = h + 20
     surface.blit(label, (x, y))
     y += label.get_height() + 20
 
-    # Поля
+    # Поля: таблица из названий и значений
     font_sm = pygame.font.SysFont('comicsans', 24)
+    names = SlotCursor(count=len(SETTINGS_FIELDS), reserved=())
+    values = SlotCursor(count=len(SETTINGS_FIELDS), reserved=())
+    selected_rect = None
     for i, field in enumerate(SETTINGS_FIELDS):
-        key, step, min_val, max_val = field
-        label = font_sm.render(tr(key), 1, (200, 200, 200))
-        value_str = str(config.get(key, ""))
-        value_label = font_sm.render(value_str, 1, (255, 255, 0))
+        key, step = field[0], field[1]
+        name_xy, value_xy = settings_field_positions(i + 1, y)
+        row = pygame.Rect(name_xy[0] - 10, name_xy[1], 300, font_sm.get_height())
         if i == selected_index:
-            # Подсветка выбранного поля
-            pygame.draw.rect(surface, (100, 255, 100), (x - 10, y - 5, 300, label.get_height() + value_label.get_height()), 3)
-        surface.blit(label, (x, y))
-        surface.blit(value_label, (x, y + 25))
-        y += 55
+            # Подсветка выбранной строки
+            selected_rect = row
+            pygame.draw.rect(surface, (100, 255, 100), row.inflate(0, 8), 3)
+        draw_slot_text(surface, tr(key), font_sm, names, (SETTINGS_NAME_X, y),
+                       SETTINGS_SLOT_STEP, color=(200, 200, 200))
+        if step is None:
+            box_y = row.centery - CHECKBOX_SIZE // 2
+            draw_checkbox(surface, (value_xy[0], box_y), config.get(key), (255, 255, 0))
+            values.take()
+        else:
+            draw_slot_text(surface, str(config.get(key, "")), font_sm, values,
+                           (SETTINGS_VALUE_X, y), SETTINGS_SLOT_STEP,
+                           color=(255, 255, 0))
 
-    y += 20
+    y += len(SETTINGS_FIELDS) * SETTINGS_SLOT_STEP + 20
     # Кнопка Start Game: рамка только когда выбрана
     global START_BUTTON_RECT
-    START_BUTTON_RECT = pygame.Rect(x - 10, y - 5, 300, 66)
+    START_BUTTON_RECT = pygame.Rect(SETTINGS_NAME_X - 10, y - 5, 300, 66)
     btn = START_BUTTON_RECT
 
     if selected_index == len(SETTINGS_FIELDS):
+        selected_rect = btn
         pygame.draw.rect(surface, (100, 255, 100), btn, 3)
     btn_font = pygame.font.SysFont('comicsans', 40, bold=True)
     btn_label = btn_font.render(tr("start_game"), 1, (255, 255, 255))
-    surface.blit(btn_label, (btn.x + 10, btn.y + (btn.height - btn_label.get_height()) // 2))
+    surface.blit(btn_label, btn_label.get_rect(center=btn.center))
 
-    # Подсказки
-    hints = [
-        tr("hint_select"),
-        tr("hint_change"),
-        tr("hint_toggle"),
-        tr("hint_start"),
-        tr("hint_quit"),
-    ]
+    # Подсказка справа от выбранной строки
     hint_font = pygame.font.SysFont('comicsans', 18)
-    hy = SETTINGS_WIN_H - 50
-    hx = 20
-    for h in hints:
-        h_label = hint_font.render(h, 1, (150, 150, 150))
-        surface.blit(h_label, (hx, hy))
-        hx += h_label.get_width() + 20
+    if selected_rect is not None:
+        hint_key = settings_hint_key(selected_index, SETTINGS_FIELDS)
+        hint = hint_font.render(tr(hint_key), 1, (150, 150, 150))
+        surface.blit(hint, (SETTINGS_HINT_X, selected_rect.centery - hint.get_height() // 2))
 
+    hy = SETTINGS_WIN_H - 50
     # Предупреждение
     if config["s_width"] > screen_w - SCREEN_MARGIN or config["s_height"] > screen_h - SCREEN_MARGIN:
         warn = hint_font.render(tr("warning_screen"), 1, (255, 255, 0))
@@ -662,32 +818,25 @@ def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
 
 def draw_score(surface, score, level, lines, high_score, config=None):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
-    score_label = font.render('Yours Score', 1, (255, 255, 255))
-    score_value = font.render(str(score), 1, (255, 255, 0))
-    level_label = font.render('Current Level', 1, (255, 255, 255))
-    level_value = font.render(str(level), 1, (255, 255, 0))
-    lines_label = font.render('Lines cleared', 1, (255, 255, 255))
-    lines_value = font.render(str(lines), 1, (255, 255, 0))
-    hs_label = font.render('High Score', 1, (255, 255, 255))
-    hs_value = font.render(str(max(high_score, score)), 1, (255, 255, 0))
-    if config is None:
-        sx = dashb_xy[0]
-        sy = dashb_xy[1]
-    else:
-        sx = config["dashb_xy"][0]
-        sy = config["dashb_xy"][1]
-    surface.blit(hs_label, (sx, sy))
-    surface.blit(hs_value, (sx, sy + hs_label.get_height()))
-    surface.blit(score_label, (sx, sy + hs_label.get_height() + hs_value.get_height()))
-    surface.blit(score_value, (sx, sy + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
-    surface.blit(level_label, (sx, sy + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
-    surface.blit(level_value, (sx, sy + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
-    surface.blit(lines_label, (sx, sy + level_value.get_height() + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
-    surface.blit(lines_value, (sx, sy + lines_label.get_height() + level_value.get_height() + level_label.get_height() + score_value.get_height() + score_label.get_height() + hs_value.get_height() + hs_label.get_height()))
+    origin = dashb_xy if config is None else config["dashb_xy"]
+    rows = [
+        (tr("high_score"), PANEL_LABEL_COLOR),
+        (str(max(high_score, score)), PANEL_VALUE_COLOR),
+        (tr("your_score"), PANEL_LABEL_COLOR),
+        (str(score), PANEL_VALUE_COLOR),
+        (tr("level"), PANEL_LABEL_COLOR),
+        (str(level), PANEL_VALUE_COLOR),
+        (tr("lines"), PANEL_LABEL_COLOR),
+        (str(lines), PANEL_VALUE_COLOR),
+    ]
+    for text, color in rows:
+        draw_slot_text(surface, text, font, PANEL_CURSOR, origin,
+                       PANEL_SLOT_STEP, color=color)
 
 
 def draw_window(surface, grid, config=None):
     surface.fill((0,0,0))
+    PANEL_CURSOR.reset()  # новый кадр: места снова с первого
     # TetriX Title
     # font = pygame.font.SysFont('comicsans', 60, bold=True, italic=True)
     # label = font.render(PROGRAM_NAME, 1, (255, 255, 255))
@@ -818,19 +967,36 @@ def main(main_window: pygame.Surface, config: dict) -> bool:
         draw_next_shape(main_window, next_piece, config)
         draw_score(main_window, score, level, total_cleared_rows, high_score, config)
         if paused:
-            draw_pause_overlay(main_window)
+            draw_pause_overlay(main_window, config)
         pygame.display.update()
 
         if check_lost(locked_positions):
             save_highscore(score)
             save_config(config)
-            return True  # игра окончена
+            run = False  # игра окончена, дальше надпись Game Over
 
-    score_text_y = draw_text_middle(main_window, "Game Over!", 60, (255, 255, 255), config=config)
-    draw_text_middle(main_window, f"Yours Score: {score}", 40, (255, 255, 255), score_text_y, config=config)
+    score_text_y = draw_text_middle(main_window, tr("game_over"), 60, (255, 255, 255), config=config)
+    draw_text_middle(main_window, f"{tr('your_score')}: {score}", 40, (255, 255, 255), score_text_y, config=config)
     pygame.display.update()
-    pygame.time.delay(2000)
-    return True
+    return wait_game_over()
+
+
+def wait_game_over() -> bool:
+    """Ждёт клавишу или таймаут. Возвращает False, если окно закрыли."""
+    pygame.event.clear()  # нажатия, сделанные во время игры
+    clock = pygame.time.Clock()
+    start = pygame.time.get_ticks()
+    while True:
+        elapsed = pygame.time.get_ticks() - start
+        key_pressed = False
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False
+            if event.type == pygame.KEYDOWN:
+                key_pressed = True
+        if game_over_finished(elapsed, key_pressed):
+            return True
+        clock.tick(30)
 
 
 def move_selection(index: int, direction: int, count: int) -> int:
