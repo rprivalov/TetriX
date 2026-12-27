@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Пишет план по issue: что и где меняется, тест-кейсы. Только чтение.
+description: "Пишет план по issue: что и где меняется, тест-кейсы. Только чтение."
 tools:
 - read_file
 - grep_search
