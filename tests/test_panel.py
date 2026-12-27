@@ -139,7 +139,8 @@ def test_settings_field_positions(slot, y):
     (1, "hint_change"),
     (2, "hint_change"),
     (3, "hint_toggle"),
-    (4, "hint_start"),
+    (4, "hint_change"),
+    (5, "hint_start"),
 ])
 def test_settings_hint_for_selection(selected, key):
     assert tetrix.settings_hint_key(selected, tetrix.SETTINGS_FIELDS) == key

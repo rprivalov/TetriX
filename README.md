@@ -4,7 +4,7 @@ Tetris game, X version, written in Python with pygame.
 
 [Русская версия](README.ru.md)
 
-Version: 1.1
+Version: 1.2
 
 ## Description
 
@@ -22,11 +22,13 @@ A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L
 - "Game Over!" and the final score stay on the playfield for up to 30 seconds or until a key press (keys are ignored for the first 0.5 s)
 - Persistent high score saved to `tetrix_highscore.json`
 - **Settings screen** before game start
+- **Six interface languages:** English (default), Russian, French, German, Spanish, Italian
 - **Configurable parameters:**
   - `block_size` (15–60, step 5) — cell size
   - `board_width` (5–30) — board width
   - `board_height` (10–40) — board height
   - `show_grid` (True/False) — show grid lines
+  - `language` (en, ru, fr, de, es, it) — interface language
   - `fall_speed` (0.10–1.00) — base speed
   - `level_speed_step` (0.01–0.10) — speed step
   - `min_fall_speed` (0.01–0.10) — minimum speed
@@ -56,7 +58,7 @@ The settings screen shows parameters as a two-column table of names and values; 
 | Key | Action |
 |-----|--------|
 | ↑ / ↓ | Select field |
-| ← / → | Change value |
+| ← / → | Change value or language |
 | Space | Toggle show_grid (checkbox) |
 | Enter / KP_Enter | Start game |
 | Escape | Quit |
@@ -82,7 +84,7 @@ The game shows `max(high_score, current_score)` on the dashboard.
 
 ## Settings
 
-Settings are saved to `tetrix_config.json` (same directory as `tetrix.py`).
+Settings are saved to `tetrix_config.json` (same directory as `tetrix.py`) when the game starts and when you leave the settings screen. The language is saved as soon as it changes.
 If the file is missing or invalid, default values are used.
 
 ### Parameters
@@ -93,6 +95,7 @@ If the file is missing or invalid, default values are used.
 | `board_width` | int | 10 | 5–30 | Screen |
 | `board_height` | int | 20 | 10–40 | Screen |
 | `show_grid` | bool | True | True/False | Screen (Space) |
+| `language` | str | "en" | en, ru, fr, de, es, it | Screen |
 | `fall_speed` | float | 0.45 | 0.10–1.00 | File only |
 | `level_speed_step` | float | 0.05 | 0.01–0.10 | File only |
 | `min_fall_speed` | float | 0.05 | 0.01–0.10 | File only |
@@ -100,7 +103,13 @@ If the file is missing or invalid, default values are used.
 | `hard_drop_points` | int | 2 | 1–10 | File only |
 | `line_scores` | list | [100, 300, 500, 800] | 4 positive ints | File only |
 
+### Languages
+
+Translations live in `tetrix_i18n.json` (next to `tetrix.py`, UTF-8): language code, string id, text. If the file or a translation is missing, the English text is shown. The TetriX name is not translated. A string that does not fit its place is drawn with a smaller font.
+
 ### Window Size Control
+
+The game window is at least 700×650 so that all text fits. A small board is centered in the space reserved for it. With large blocks the window can be taller to hold the next shape.
 
 On launch, screen size is checked. If the window does not fit, `block_size` is automatically reduced.
 A yellow warning is shown if the window still exceeds screen size.
@@ -141,7 +150,12 @@ All panel text is drawn by `draw_slot_text`. Places 1–8 hold score, level and 
 | `get_screen_size(screen_info)` | Screen size from pygame.display.Info() |
 | `clamp_config_to_screen(config, screen_w, screen_h)` | Reduce block_size if window does not fit |
 | `move_selection(index, direction, count)` | Cyclic selection |
-| `tr(key)` | Translation string (stub, "en" only) |
+| `tr(key)` | String in the selected language, English otherwise |
+| `load_translations(path)` | Load translations from JSON |
+| `set_language(code)` | Select a language (unknown code means "en") |
+| `fit_font_size(measure, text, max_width, size, min_size)` | Font size at which the text fits |
+| `overlay_width(config)` | Width available for pause and game over text |
+| `change_setting(config, key, direction, path)` | Change a setting; save the language at once |
 | `resolve_slot(pointer, slot, count, reserved)` | Place number and new pointer |
 | `slot_position(slot, origin, step)` | Coordinates of a place |
 | `SlotCursor` | Place pointer: `take([slot])`, `reset()` |
@@ -168,6 +182,8 @@ All panel text is drawn by `draw_slot_text`. Places 1–8 hold score, level and 
 | `draw_score(surface, score, level, lines, high_score, to_next[, config])` | Dashboard: score, level, lines, high score, progress |
 | `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Settings screen |
 | `draw_title(surface, xy[, center_x])` | TetriX title |
+| `fit_font(text, size, max_width[, bold, italic])` | Font that fits the width |
+| `place_font(key, font)` | Font for a string according to its place |
 
 ## Tests
 
@@ -183,6 +199,7 @@ Tests cover pure logic functions only (no drawing). File I/O is tested via `tmp_
 
 ```
 tetrix.py          # Game code (logic + rendering)
+tetrix_i18n.json   # UI translations
 tests/             # pytest test files
 docs/              # Task log and docs
 GIGACODE.md        # Project rules and conventions
