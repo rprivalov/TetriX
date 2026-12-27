@@ -4,7 +4,7 @@ Tetris game, X version, written in Python with pygame.
 
 [Русская версия](README.ru.md)
 
-Version: 1.0
+Version: 1.1
 
 ## Description
 
@@ -19,6 +19,7 @@ A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L
 - Progressive levels: +1 level every 5 cleared rows
 - Speed increases with level
 - Pause by pressing `P`
+- "Game Over!" and the final score stay on the playfield for up to 30 seconds or until a key press (keys are ignored for the first 0.5 s)
 - Persistent high score saved to `tetrix_highscore.json`
 - **Settings screen** before game start
 - **Configurable parameters:**
@@ -47,6 +48,8 @@ pip install -r requirements.txt
 python tetrix.py
 ```
 
+The settings screen shows parameters as a two-column table of names and values; `show_grid` is a checkbox. A hint on how to change the value appears next to the selected row only.
+
 ## Controls
 
 ### Settings Screen
@@ -68,6 +71,7 @@ python tetrix.py
 | ↓ | Move down |
 | Space | Hard drop (instant place) |
 | P | Pause / Resume |
+| Any key on Game Over | Return to settings |
 
 ## High Score
 
@@ -99,6 +103,10 @@ If the file is missing or invalid, default values are used.
 
 On launch, screen size is checked. If the window does not fit, `block_size` is automatically reduced.
 A yellow warning is shown if the window still exceeds screen size.
+
+## Game Panel
+
+All panel text is drawn by `draw_slot_text`. Places 1–8 hold labels and values, 9–10 are reserved, 11 holds "Next Shape" and the preview, centered under the label. A call without a number takes the next place; a call past place 10 raises `ValueError`. The pointer is reset every frame. The "TetriX" title is not numbered. "Paused" is centered on the playfield.
 
 ## Functions
 
@@ -132,19 +140,32 @@ A yellow warning is shown if the window still exceeds screen size.
 | `clamp_config_to_screen(config, screen_w, screen_h)` | Reduce block_size if window does not fit |
 | `move_selection(index, direction, count)` | Cyclic selection |
 | `tr(key)` | Translation string (stub, "en" only) |
+| `resolve_slot(pointer, slot, count, reserved)` | Place number and new pointer |
+| `slot_position(slot, origin, step)` | Coordinates of a place |
+| `SlotCursor` | Place pointer: `take([slot])`, `reset()` |
+| `center_in_rect(size, rect)` | Center an object in a rectangle |
+| `preview_area(x, y, label_width, block_size)` | Next shape area under its label |
+| `shape_offset(form, block_size, area)` | Center the shape's filled cells |
+| `pause_position(size, field)` | "Paused" position on the playfield |
+| `settings_field_positions(slot, top)` | Name and value positions of a settings row |
+| `settings_hint_key(selected, fields)` | Hint key for the selected row |
+| `game_over_finished(elapsed_ms, key_pressed)` | Whether to close the Game Over message |
+| `wait_game_over()` | Keep Game Over up to 30 s or until a key press |
 
 ### Drawing (pygame only)
 
 | Function | Purpose |
 |----------|---------|
-| `draw_text_middle(surface, text, size, color[, text_y, config])` | Centered text on screen |
+| `draw_text_middle(surface, text, size, color[, text_y, config])` | Text centered on the playfield (on screen without config) |
 | `draw_grid(surface, row, col[, config])` | Draw grid lines (if show_grid=True) |
 | `draw_window(surface, grid[, config])` | Clear screen, draw title and grid cells |
 | `draw_next_shape(surface, shape[, config])` | Preview the next piece |
-| `draw_pause_overlay(surface)` | "Paused" text in center |
+| `draw_pause_overlay(surface[, config])` | "Paused" text centered on the playfield |
+| `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Text at a numbered place |
+| `draw_checkbox(surface, xy, checked, color)` | Checkbox with a tick |
 | `draw_score(surface, score, level, lines, high_score[, config])` | Dashboard: score, level, lines, high score |
 | `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Settings screen |
-| `draw_title(surface, xy)` | TetriX title |
+| `draw_title(surface, xy[, center_x])` | TetriX title |
 
 ## Tests
 

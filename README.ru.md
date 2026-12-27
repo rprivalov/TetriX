@@ -4,7 +4,7 @@
 
 [English version](README.md)
 
-Версия: 1.0
+Версия: 1.1
 
 ## Описание
 
@@ -19,9 +19,11 @@
 - Уровни: +1 уровень за каждые 5 очищенных рядов
 - Скорость падения растёт с уровнем
 - Пауза по клавише `P`
+- «Game Over!» и итоговый счёт держатся на игровом поле до 30 секунд или до нажатия клавиши (первые 0,5 с нажатия не считаются)
 - Сохранение рекорда в `tetrix_highscore.json`
 - **Экран настроек** перед запуском игры
-- **Настраиваемые параметры:**\n  - `block_size` (15–60, шаг 5) — размер клетки
+- **Настраиваемые параметры:**
+  - `block_size` (15–60, шаг 5) — размер клетки
   - `board_width` (5–30) — ширина поля
   - `board_height` (10–40) — высота поля
   - `show_grid` (True/False) — показывать сетку
@@ -46,6 +48,8 @@ pip install -r requirements.txt
 python tetrix.py
 ```
 
+Экран настроек показывает параметры таблицей из названий и значений, `show_grid` — квадратом с галочкой. Подсказка, как менять значение, видна только у выбранной строки.
+
 ## Управление
 
 ### Экран настроек
@@ -67,6 +71,7 @@ python tetrix.py
 | ↓ | Двигать вниз |
 | Пробел | Hard drop (мгновенное падение) |
 | P | Пауза / Возобновить |
+| Любая клавиша на Game Over | Вернуться в настройки |
 
 ## Рекорд
 
@@ -98,6 +103,10 @@ python tetrix.py
 
 При запуске проверяется размер экрана. Если окно не помещается, `block_size` автоматически уменьшается.
 Предупреждение жёлтым показывается, если окно всё ещё превышает размер экрана.
+
+## Игровая панель
+
+Весь текст панели выводит `draw_slot_text`. Места 1–8 заняты надписями и значениями, 9–10 в резерве, на месте 11 «Next Shape» и следующая фигура по центру под надписью. Вызов без номера занимает следующее место, вызов после места 10 даёт `ValueError`. Указатель сбрасывается в каждом кадре. Заголовок «TetriX» вне нумерации. «Paused» выводится по центру игрового поля.
 
 ## Функции
 
@@ -131,19 +140,32 @@ python tetrix.py
 | `clamp_config_to_screen(config, screen_w, screen_h)` | Уменьшить block_size если не помещается |
 | `move_selection(index, direction, count)` | Циклическая прокрутка |
 | `tr(key)` | Перевод строки (заглушка, пока только "en") |
+| `resolve_slot(pointer, slot, count, reserved)` | Номер места и новый указатель |
+| `slot_position(slot, origin, step)` | Координаты места |
+| `SlotCursor` | Указатель мест: `take([slot])`, `reset()` |
+| `center_in_rect(size, rect)` | Центрировать объект в прямоугольнике |
+| `preview_area(x, y, label_width, block_size)` | Область следующей фигуры под надписью |
+| `shape_offset(form, block_size, area)` | Центрировать занятые клетки фигуры |
+| `pause_position(size, field)` | Позиция «Paused» на игровом поле |
+| `settings_field_positions(slot, top)` | Позиции названия и значения в строке настроек |
+| `settings_hint_key(selected, fields)` | Ключ подсказки для выбранной строки |
+| `game_over_finished(elapsed_ms, key_pressed)` | Пора ли убрать надпись Game Over |
+| `wait_game_over()` | Держит Game Over до 30 с или до нажатия клавиши |
 
 ### Отрисовка (только pygame)
 
 | Функция | Назначение |
 |---------|------------|
-| `draw_text_middle(surface, text, size, color[, text_y, config])` | Текст по центру экрана |
+| `draw_text_middle(surface, text, size, color[, text_y, config])` | Текст по центру игрового поля (без config по центру экрана) |
 | `draw_grid(surface, row, col[, config])` | Рисуем линии сетки (если show_grid=True) |
 | `draw_window(surface, grid[, config])` | Очистить экран, нарисовать заголовок и ячейки |
 | `draw_next_shape(surface, shape[, config])` | Предпросмотр следующей фигуры |
-| `draw_pause_overlay(surface)` | Надпись «Paused» по центру |
+| `draw_pause_overlay(surface[, config])` | Надпись «Paused» по центру игрового поля |
+| `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Надпись на пронумерованном месте |
+| `draw_checkbox(surface, xy, checked, color)` | Квадрат с галочкой |
 | `draw_score(surface, score, level, lines, high_score[, config])` | Панель: счёт, уровень, ряды, рекорд |
 | `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Экран настроек |
-| `draw_title(surface, xy)` | Заголовок TetriX |
+| `draw_title(surface, xy[, center_x])` | Заголовок TetriX |
 
 ## Тесты
 
