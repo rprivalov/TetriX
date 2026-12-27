@@ -163,6 +163,7 @@ tetrix.py          # Game code (logic + rendering)
 tests/             # pytest test files
 docs/              # Task log and docs
 GIGACODE.md        # Project rules and conventions
+AGENTS.md          # Entry point for Perplexity and other agents
 requirements.txt   # Runtime dependencies
 requirements-dev.txt # Dev dependencies (includes pytest)
 pytest.ini         # pytest configuration
