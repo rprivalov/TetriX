@@ -264,7 +264,8 @@ class TestShowGridValidation:
     def test_validate_show_grid_string(self):
         raw = {"show_grid": "yes"}
         result = validate_config(raw)
-        assert "show_grid" not in result or result.get("show_grid") is not "yes"
+        if "show_grid" in result:
+            assert result["show_grid"] is True
 
     # 29. "show_grid": 1 → откат к DEFAULT (не bool)
     def test_validate_show_grid_int(self):
