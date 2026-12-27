@@ -18,6 +18,19 @@
 - Скорость падения растёт с уровнем
 - Пауза по клавише `P`
 - Сохранение рекорда в `tetrix_highscore.json`
+- **Экран настроек** перед запуском игры
+- **Настраиваемые параметры:**\n  - `block_size` (15–60, шаг 5) — размер клетки
+  - `board_width` (5–30) — ширина поля
+  - `board_height` (10–40) — высота поля
+  - `show_grid` (True/False) — показывать сетку
+  - `fall_speed` (0.10–1.00) — базовая скорость
+  - `level_speed_step` (0.01–0.10) — шаг скорости
+  - `min_fall_speed` (0.01–0.10) — минимальная скорость
+  - `rows_per_level` (3–15) — рядов для уровня
+  - `hard_drop_points` (1–10) — очки за hard drop
+  - `line_scores` [100, 300, 500, 800] — очки за ряды
+- Настройки сохраняются в `tetrix_config.json`
+- Контроль размера окна: автоматическое уменьшение block_size при нехватке экрана
 
 ## Требования
 
@@ -33,6 +46,17 @@ python tetrix.py
 
 ## Управление
 
+### Экран настроек
+| Клавиша | Действие |
+|---------|----------|
+| ↑ / ↓ | Выбрать поле |
+| ← / → | Изменить значение |
+| Space | Переключить show_grid (чекбокс) |
+| Enter / KP_Enter | Запустить игру |
+| Escape | Выйти |
+| Клик мыши по кнопке | Запустить игру |
+
+### В игре
 | Клавиша | Действие |
 |---------|----------|
 | ← | Двигать влево |
@@ -48,37 +72,76 @@ python tetrix.py
 Файл обновляется при проигрыше и при закрытии окна.
 На панели отображается `max(high_score, текущий_счёт)`.
 
+## Настройки
+
+Настройки сохраняются в `tetrix_config.json` (рядом с `tetrix.py`).
+При отсутствии файла или ошибке используются значения по умолчанию.
+
+### Параметры
+
+| Параметр | Тип | По умолчанию | Диапазон | Где менять |
+|----------|-----|-------------|----------|------------|
+| `block_size` | int | 30 | 15–60 | Экран (шаг 5) |
+| `board_width` | int | 10 | 5–30 | Экран |
+| `board_height` | int | 20 | 10–40 | Экран |
+| `show_grid` | bool | True | True/False | Экран (Space) |
+| `fall_speed` | float | 0.45 | 0.10–1.00 | Только файл |
+| `level_speed_step` | float | 0.05 | 0.01–0.10 | Только файл |
+| `min_fall_speed` | float | 0.05 | 0.01–0.10 | Только файл |
+| `rows_per_level` | int | 5 | 3–15 | Только файл |
+| `hard_drop_points` | int | 2 | 1–10 | Только файл |
+| `line_scores` | list | [100, 300, 500, 800] | 4 положительных int | Только файл |
+
+### Контроль размера окна
+
+При запуске проверяется размер экрана. Если окно не помещается, `block_size` автоматически уменьшается.
+Предупреждение жёлтым показывается, если окно всё ещё превышает размер экрана.
+
 ## Функции
 
 ### Логика (без pygame)
 
 | Функция | Назначение |
 |---------|------------|
-| `line_clear_score(cleared)` | Очки за очистку N рядов сразу |
-| `hard_drop_score(cells)` | Очки за hard drop (ряды × 2) |
-| `calculate_level(total_cleared_rows)` | Текущий уровень: 1 + ряды // 5 |
-| `calculate_fall_speed(level)` | Интервал падения для уровня |
+| `line_clear_score(cleared, config)` | Очки за очистку N рядов сразу (0 при cleared=0) |
+| `hard_drop_score(cells, config)` | Очки за hard drop (ряды × hard_drop_points) |
+| `calculate_level(total_cleared_rows, config)` | Текущий уровень: 1 + ряды // rows_per_level |
+| `calculate_fall_speed(level, config)` | Интервал падения для уровня |
 | `read_highscore(filepath)` | Считать рекорд из JSON (0 при ошибке) |
 | `save_highscore(score, filepath)` | Сохранить рекорд, если `score > current` |
 | `toggle_paused(paused)` | Переключить паузу |
 | `advance_fall_time(paused, fall_time, delta_ms)` | Таймер падения (0 на паузе) |
-| `create_grid(locked_positions)` | Построить поле 10×20 из зафиксированных фигур |
+| `create_grid(locked_positions, config)` | Построить поле из зафиксированных фигур |
 | `convert_shape_form(shape)` | Преобразовать фигуру в координаты на экране |
-| `valid_space(shape, grid)` | Проверить, можно ли двигать фигуру в позицию |
+| `valid_space(shape, grid, config)` | Проверить, можно ли двигать фигуру в позицию |
 | `check_lost(positions)` | True, если фигура достигла верхнего ряда |
-| `get_shape()` | Сгенерировать случайную фигуру сверху |
+| `get_shape(config)` | Сгенерировать случайную фигуру сверху |
 | `clear_rows(grid, locked)` | Удалить полные ряды, сдвинуть блоки вниз, вернуть число |
+| `load_config(path)` | Загрузить конфиг из JSON (DEFAULT_CONFIG при ошибке) |
+| `save_config(config, path)` | Сохранить конфиг в JSON |
+| `validate_config(raw)` | Валидация с откатом к DEFAULT_CONFIG |
+| `recalculate_derived(config)` | Пересчёт производных величин |
+| `get_default_config()` | Копия DEFAULT_CONFIG для тестов |
+| `toggle_setting(config, key)` | Переключить bool-значение |
+| `adjust_setting(config, key, direction)` | Изменить значение (value + direction × step, clamp) |
+| `max_block_size(screen_w, screen_h, cols, rows)` | Максимальный блок для экрана |
+| `get_screen_size(screen_info)` | Размер экрана из pygame.display.Info() |
+| `clamp_config_to_screen(config, screen_w, screen_h)` | Уменьшить block_size если не помещается |
+| `move_selection(index, direction, count)` | Циклическая прокрутка |
+| `tr(key)` | Перевод строки (заглушка, пока только "en") |
 
 ### Отрисовка (только pygame)
 
 | Функция | Назначение |
 |---------|------------|
-| `draw_text_middle(text, size, color, surface[, text_y])` | Текст по центру экрана |
-| `draw_grid(surface, row, col)` | Рисуем линии сетки |
-| `draw_window(surface, grid)` | Очистить экран, нарисовать заголовок и ячейки |
-| `draw_next_shape(shape, surface)` | Предпросмотр следующей фигуры |
+| `draw_text_middle(surface, text, size, color[, text_y, config])` | Текст по центру экрана |
+| `draw_grid(surface, row, col[, config])` | Рисуем линии сетки (если show_grid=True) |
+| `draw_window(surface, grid[, config])` | Очистить экран, нарисовать заголовок и ячейки |
+| `draw_next_shape(surface, shape[, config])` | Предпросмотр следующей фигуры |
 | `draw_pause_overlay(surface)` | Надпись «Paused» по центру |
-| `draw_score(score, level, lines, high_score, surface)` | Панель: счёт, уровень, ряды, рекорд |
+| `draw_score(surface, score, level, lines, high_score[, config])` | Панель: счёт, уровень, ряды, рекорд |
+| `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Экран настроек |
+| `draw_title(surface, xy)` | Заголовок TetriX |
 
 ## Тесты
 
