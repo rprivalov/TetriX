@@ -24,6 +24,7 @@ START_BUTTON_RECT = None  # инициализируется после pygame.i
 
 # GLOBALS CONSTANT and VARS
 PROGRAM_NAME = "TetriX"
+VERSION = "1.0"  # <major>.<minor>, совпадает с тегом v<VERSION>
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
 EMPTY = (0, 0, 0)
@@ -851,7 +852,7 @@ def main_menu():
     config = recalculate_derived(config)
     # 4. Создать окно настроек
     main_window = pygame.display.set_mode((SETTINGS_WIN_W, SETTINGS_WIN_H))
-    pygame.display.set_caption(PROGRAM_NAME)
+    pygame.display.set_caption(f"{PROGRAM_NAME} {VERSION}")
     # 5. Повтор клавиш
     pygame.key.set_repeat(300, 50)
     # 6. Инициализировать кнопку Start Game
