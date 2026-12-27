@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import copy
+import functools
 import json
 import math
 import os
@@ -31,7 +32,7 @@ START_BUTTON_RECT = None  # инициализируется после pygame.i
 
 # GLOBALS CONSTANT and VARS
 PROGRAM_NAME = "TetriX"
-VERSION = "1.1"  # <major>.<minor>, совпадает с тегом v<VERSION>
+VERSION = "1.2"  # <major>.<minor>, совпадает с тегом v<VERSION>
 BLOCK_SIZE = 30
 BOARD_SIZE = (10, 20)
 EMPTY = (0, 0, 0)
@@ -44,6 +45,49 @@ PANEL_SLOT_STEP = 37   # шаг между местами, px
 PREVIEW_CELLS = 4      # сторона области следующей фигуры, клеток
 PANEL_LABEL_COLOR = (255, 255, 255)
 PANEL_VALUE_COLOR = (255, 255, 0)
+
+# I18N: языки и подгонка надписей
+I18N_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "tetrix_i18n.json"
+)  # файл переводов
+DEFAULT_LANGUAGE = "en"
+LANGUAGES = {  # код: самоназвание, не переводится
+    "en": "English", "ru": "Русский", "fr": "Français",
+    "de": "Deutsch", "es": "Español", "it": "Italiano",
+}
+MIN_FONT_SIZE = 12
+PANEL_TEXT_WIDTH = 290       # от колонки панели до правого края окна
+OVERLAY_TEXT_WIDTH = 390     # пауза и конец игры при поле по умолчанию
+LANGUAGE_VALUE_WIDTH = 85    # название языка внутри рамки выбора
+# id: (кегль, bold, italic, ширина места, px)
+TEXT_PLACES = {
+    "settings": (40, True, False, 680),
+    "block_size": (24, False, False, 195),
+    "board_width": (24, False, False, 195),
+    "board_height": (24, False, False, 195),
+    "show_grid": (24, False, False, 195),
+    "language": (24, False, False, 195),
+    "start_game": (40, True, False, 290),
+    "hint_select": (18, False, False, 180),
+    "hint_change": (18, False, False, 180),
+    "hint_toggle": (18, False, False, 180),
+    "hint_start": (18, False, False, 180),
+    "hint_quit": (18, False, False, 180),
+    "warning_screen": (18, False, False, 690),
+    "high_score": (30, True, True, PANEL_TEXT_WIDTH),
+    "your_score": (30, True, True, PANEL_TEXT_WIDTH),
+    "level": (30, True, True, PANEL_TEXT_WIDTH),
+    "lines": (30, True, True, PANEL_TEXT_WIDTH),
+    "to_next_level": (30, True, True, PANEL_TEXT_WIDTH),
+    "next_shape": (30, True, True, PANEL_TEXT_WIDTH),
+    "paused": (60, True, False, OVERLAY_TEXT_WIDTH),
+    "game_over": (60, True, False, OVERLAY_TEXT_WIDTH),
+}
+
+# ОКНО ИГРЫ: не меньше, чем нужно надписям
+MIN_FIELD_AREA_W = 300   # место под поле по ширине: окно не уже 700
+MIN_GAME_WIN_H = 650
+PANEL_FIXED_H = 530      # высота панели без следующей фигуры
 
 # SCORING
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}  # очки за 1/2/3/4 ряда сразу
@@ -82,6 +126,7 @@ DEFAULT_CONFIG = {
     "board_width": 10,
     "board_height": 20,
     "show_grid": True,
+    "language": DEFAULT_LANGUAGE,
     "fall_speed": 0.45,
     "level_speed_step": 0.05,
     "min_fall_speed": 0.05,
@@ -95,6 +140,7 @@ _CONFIG_RANGES = {
     "board_width": (int, 5, 30),
     "board_height": (int, 10, 40),
     "show_grid": (bool, None, None),
+    "language": (str, None, None),
     "fall_speed": (float, 0.10, 1.00),
     "level_speed_step": (float, 0.01, 0.10),
     "min_fall_speed": (float, 0.01, 0.10),
@@ -111,6 +157,7 @@ STRINGS = {
         "board_width": "Board Width",
         "board_height": "Board Height",
         "show_grid": "Show Grid",
+        "language": "Language",
         "start_game": "Start Game",
         "hint_select": "Up/Down Select",
         "hint_change": "Left/Right Change",
@@ -130,9 +177,79 @@ STRINGS = {
 }
 
 
+TRANSLATIONS = {}  # переводы из I18N_PATH
+CURRENT_LANGUAGE = DEFAULT_LANGUAGE
+
+
+def load_translations(path=I18N_PATH) -> dict:
+    """Загружает переводы в TRANSLATIONS. Негодный файл и значения пропускаются."""
+    TRANSLATIONS.clear()
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return TRANSLATIONS
+    if not isinstance(data, dict):
+        return TRANSLATIONS
+    for code, texts in data.items():
+        if isinstance(texts, dict):
+            TRANSLATIONS[code] = {
+                key: value for key, value in texts.items()
+                if isinstance(value, str) and value.strip()
+            }
+    return TRANSLATIONS
+
+
+def set_language(code) -> str:
+    """Выбирает язык. Неизвестный код заменяется английским."""
+    global CURRENT_LANGUAGE
+    known = isinstance(code, str) and code in LANGUAGES
+    CURRENT_LANGUAGE = code if known else DEFAULT_LANGUAGE
+    return CURRENT_LANGUAGE
+
+
 def tr(key: str) -> str:
-    """Возвращает строку по ключу. Для неизвестного ключа — key."""
+    """Строка на выбранном языке, иначе английская. Для неизвестного ключа — key."""
+    for code in (CURRENT_LANGUAGE, DEFAULT_LANGUAGE):
+        if key in TRANSLATIONS.get(code, {}):
+            return TRANSLATIONS[code][key]
     return STRINGS["en"].get(key, key)
+
+
+def fit_font_size(measure, text: str, max_width: int, size: int,
+                  min_size: int = MIN_FONT_SIZE) -> int:
+    """Наибольший кегль не выше size, при котором text не шире max_width."""
+    while size > min_size and measure(text, size) > max_width:
+        size -= 1
+    return size
+
+
+@functools.lru_cache(maxsize=256)
+def _fitted_size(text, size, max_width, bold, italic):
+    def measure(value, candidate):
+        font = pygame.font.SysFont('comicsans', candidate, bold=bold, italic=italic)
+        return font.size(value)[0]
+
+    return fit_font_size(measure, text, max_width, size)
+
+
+def fit_font(text: str, size: int, max_width: int, bold=False, italic=False):
+    """Шрифт, которым text помещается в max_width."""
+    fitted = _fitted_size(text, size, max_width, bold, italic)
+    return pygame.font.SysFont('comicsans', fitted, bold=bold, italic=italic)
+
+
+def place_font(key: str, font):
+    """font, если надпись key помещается в своё место, иначе шрифт меньше."""
+    size, bold, italic, width = TEXT_PLACES[key]
+    if font.size(tr(key))[0] <= width:
+        return font
+    return fit_font(tr(key), size, width, bold, italic)
+
+
+def overlay_width(config: dict) -> int:
+    """Ширина надписи по центру поля, при которой она не выходит за окно."""
+    return max(config["play_width"], MIN_FIELD_AREA_W) + 90
 
 
 # SETTINGS_FIELDS
@@ -141,6 +258,7 @@ SETTINGS_FIELDS = [
     ("board_width", 1, 5, 30),
     ("board_height", 1, 10, 40),
     ("show_grid", None, None, None), # чекбокс
+    ("language", None, None, None),  # выбор из LANGUAGES
 ]
 
 # SHAPE FORMATS
@@ -337,6 +455,10 @@ def validate_config(raw: dict) -> dict:
             continue
         value = raw[key]
         expected_type, min_val, max_val = _CONFIG_RANGES[key]
+        if key == "language":
+            if isinstance(value, str) and value in LANGUAGES:
+                result[key] = value
+            continue
         # bool не считается int/float, но обрабатывается отдельно
         if expected_type == bool:
             if isinstance(value, bool):
@@ -409,11 +531,13 @@ def recalculate_derived(config: dict) -> dict:
     result["BOARD_SIZE"] = (bw, bh)
     result["play_width"] = bw * bs
     result["play_height"] = bh * bs
-    result["s_width"] = result["play_width"] + 400
-    result["s_height"] = result["play_height"] + 50
-    result["top_left_x"] = 50
+    area_w = max(result["play_width"], MIN_FIELD_AREA_W)
+    result["s_width"] = area_w + 400
+    result["s_height"] = max(result["play_height"] + 50, MIN_GAME_WIN_H,
+                             PANEL_FIXED_H + PREVIEW_CELLS * bs)
+    result["top_left_x"] = 50 + (area_w - result["play_width"]) // 2
     result["top_left_y"] = (result["s_height"] - result["play_height"]) // 2
-    result["title_xy"] = (result["top_left_x"] + result["play_width"] + result["top_left_x"], 10)
+    result["title_xy"] = (area_w + 100, 10)  # панель правее места под поле
     result["dashb_xy"] = (result["title_xy"][0] + 10, result["title_xy"][1] + 100)
     result["Piece_rows"] = bh
     result["Piece_columns"] = bw
@@ -442,6 +566,11 @@ def adjust_setting(config, key: str, direction: int) -> dict:
     if key not in config_dict:
         return dict(config_dict)
     result = dict(config_dict)
+    if key == "language":
+        codes = list(LANGUAGES)
+        index = codes.index(result[key]) if result[key] in codes else 0
+        result[key] = codes[(index + direction) % len(codes)]
+        return result
     for field in SETTINGS_FIELDS:
         if field[0] == key:
             step, min_val, max_val = field[1], field[2], field[3]
@@ -453,6 +582,15 @@ def adjust_setting(config, key: str, direction: int) -> dict:
             new_value = max(min_val, min(new_value, max_val))
             result[key] = new_value
             break
+    return result
+
+
+def change_setting(config: dict, key: str, direction: int, path=None) -> dict:
+    """Меняет настройку. Язык сразу применяется и сохраняется."""
+    result = adjust_setting(config, key, direction)
+    if key == "language":
+        set_language(result[key])
+        save_config(result, path or CONFIG_PATH)
     return result
 
 
@@ -476,6 +614,9 @@ def clamp_config_to_screen(config: dict, screen_w: int, screen_h: int) -> dict:
     if derived["s_width"] <= (screen_w - SCREEN_MARGIN) and derived["s_height"] <= screen_h:
         return dict(config)
     max_bs = max_block_size(screen_w, screen_h, config["board_width"], config["board_height"])
+    # при крупных блоках высоту окна задаёт следующая фигура на панели
+    panel_bs = (screen_h - SCREEN_MARGIN - PANEL_FIXED_H) // PREVIEW_CELLS
+    max_bs = min(max_bs, max(panel_bs, DEFAULT_CONFIG["block_size"]))
     if config["block_size"] > max_bs:
         result = dict(config)
         result["block_size"] = max_bs
@@ -602,6 +743,8 @@ def settings_hint_key(selected: int, fields: list) -> str:
     """Ключ подсказки для выбранной строки; за последним полем идёт кнопка."""
     if selected >= len(fields):
         return "hint_start"
+    if fields[selected][0] == "language":
+        return "hint_change"
     step = fields[selected][1]
     return "hint_toggle" if step is None else "hint_change"
 
@@ -643,7 +786,10 @@ def draw_slot_text(surface, text, font, cursor, origin, step,
 
 
 def draw_text_middle(surface, text, size, color, text_y=None, config=None):
-    font = pygame.font.SysFont('comicsans', size, bold=True)
+    if config is None:
+        font = pygame.font.SysFont('comicsans', size, bold=True)
+    else:
+        font = fit_font(text, size, overlay_width(config), bold=True)
     label = font.render(text, 1, color)
     if config is not None:
         sw = config["s_width"]
@@ -716,6 +862,7 @@ def draw_next_shape(surface, shape, config=None):
         origin, bs = dashb_xy, BLOCK_SIZE
     else:
         origin, bs = config["dashb_xy"], config["block_size"]
+    font = place_font("next_shape", font)
     sx, sy = draw_slot_text(surface, tr("next_shape"), font, PANEL_CURSOR,
                             origin, PANEL_SLOT_STEP, slot=NEXT_SHAPE_SLOT)
     form = shape.shape[shape.rotation % len(shape.shape)]
@@ -730,7 +877,10 @@ def draw_next_shape(surface, shape, config=None):
 
 def draw_pause_overlay(surface, config=None):
     """Рисует надпись 'Paused' по центру игрового поля."""
-    font = pygame.font.SysFont('comicsans', 60, bold=True)
+    if config is None:
+        font = pygame.font.SysFont('comicsans', 60, bold=True)
+    else:
+        font = fit_font(tr("paused"), 60, overlay_width(config), bold=True)
     label = font.render(tr("paused"), 1, PAUSE_TEXT_COLOR)
     if config is None:
         field = (top_left_x, top_left_y, play_width, play_height)
@@ -763,7 +913,7 @@ def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
     """Рисует экран настроек. Все тексты через tr()."""
     # Заголовок
     font = pygame.font.SysFont('comicsans', 40, bold=True)
-    label = font.render(tr("settings"), 1, (255, 255, 255))
+    label = place_font("settings", font).render(tr("settings"), 1, (255, 255, 255))
     center_x = SETTINGS_WIN_W // 2
     x = center_x - label.get_width() // 2
     y = 10
@@ -785,9 +935,14 @@ def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
             # Подсветка выбранной строки
             selected_rect = row
             pygame.draw.rect(surface, (100, 255, 100), row.inflate(0, 8), 3)
-        draw_slot_text(surface, tr(key), font_sm, names, (SETTINGS_NAME_X, y),
-                       SETTINGS_SLOT_STEP, color=(200, 200, 200))
-        if step is None:
+        draw_slot_text(surface, tr(key), place_font(key, font_sm), names,
+                       (SETTINGS_NAME_X, y), SETTINGS_SLOT_STEP, color=(200, 200, 200))
+        if key == "language":
+            name = LANGUAGES.get(config.get(key), LANGUAGES[DEFAULT_LANGUAGE])
+            draw_slot_text(surface, name, fit_font(name, 24, LANGUAGE_VALUE_WIDTH),
+                           values, (SETTINGS_VALUE_X, y), SETTINGS_SLOT_STEP,
+                           color=(255, 255, 0))
+        elif step is None:
             box_y = row.centery - CHECKBOX_SIZE // 2
             draw_checkbox(surface, (value_xy[0], box_y), config.get(key), (255, 255, 0))
             values.take()
@@ -806,26 +961,29 @@ def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
         selected_rect = btn
         pygame.draw.rect(surface, (100, 255, 100), btn, 3)
     btn_font = pygame.font.SysFont('comicsans', 40, bold=True)
-    btn_label = btn_font.render(tr("start_game"), 1, (255, 255, 255))
+    btn_label = place_font("start_game", btn_font).render(tr("start_game"), 1, (255, 255, 255))
     surface.blit(btn_label, btn_label.get_rect(center=btn.center))
 
     # Подсказка справа от выбранной строки
     hint_font = pygame.font.SysFont('comicsans', 18)
     if selected_rect is not None:
         hint_key = settings_hint_key(selected_index, SETTINGS_FIELDS)
-        hint = hint_font.render(tr(hint_key), 1, (150, 150, 150))
+        hint = place_font(hint_key, hint_font).render(tr(hint_key), 1, (150, 150, 150))
         surface.blit(hint, (SETTINGS_HINT_X, selected_rect.centery - hint.get_height() // 2))
 
     hy = SETTINGS_WIN_H - 50
     # Предупреждение
     if config["s_width"] > screen_w - SCREEN_MARGIN or config["s_height"] > screen_h - SCREEN_MARGIN:
-        warn = hint_font.render(tr("warning_screen"), 1, (255, 255, 0))
+        warn = place_font("warning_screen", hint_font).render(tr("warning_screen"), 1, (255, 255, 0))
         surface.blit(warn, (SETTINGS_WIN_W // 2 - warn.get_width() // 2, hy - 50))
 
 
 def draw_score(surface, score, level, lines, high_score, to_next, config=None):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     origin = dashb_xy if config is None else config["dashb_xy"]
+    labels = {key: place_font(key, font) for key in
+              ("high_score", "your_score", "level", "lines", "to_next_level")}
+    fonts = {tr(key): labels[key] for key in labels}
     rows = [
         (tr("high_score"), PANEL_LABEL_COLOR),
         (str(max(high_score, score)), PANEL_VALUE_COLOR),
@@ -839,7 +997,7 @@ def draw_score(surface, score, level, lines, high_score, to_next, config=None):
         (str(to_next), PANEL_VALUE_COLOR),
     ]
     for text, color in rows:
-        draw_slot_text(surface, text, font, PANEL_CURSOR, origin,
+        draw_slot_text(surface, text, fonts.get(text, font), PANEL_CURSOR, origin,
                        PANEL_SLOT_STEP, color=color)
 
 
@@ -860,7 +1018,7 @@ def draw_window(surface, grid, config=None):
         ph = config["play_height"]
         bs = config["block_size"]
     # surface.blit(label, (tlx + pw + tlx, 10))
-    draw_title(surface, (tlx + pw + tlx, 10))
+    draw_title(surface, title_xy if config is None else config["title_xy"])
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
@@ -1026,7 +1184,9 @@ def main_menu():
     screen_w, screen_h = get_screen_size(screen_info)
 
     # 2. Загрузить конфиг
-    config = load_config()
+    config = load_config(CONFIG_PATH)
+    load_translations()
+    set_language(config["language"])
     config = recalculate_derived(config)
     # 3. Clamp к экрану
     config = clamp_config_to_screen(config, screen_w, screen_h)
@@ -1071,7 +1231,7 @@ def main_menu():
                     if selected < len(SETTINGS_FIELDS):
                         key = SETTINGS_FIELDS[selected][0]
                         direction = 1 if event.key == pygame.K_RIGHT else -1
-                        config = adjust_setting(config, key, direction)
+                        config = change_setting(config, key, direction)
                         config = recalculate_derived(config)
                         config = clamp_config_to_screen(config, screen_w, screen_h)
                         config = recalculate_derived(config)
@@ -1090,6 +1250,7 @@ def main_menu():
                 if START_BUTTON_RECT.collidepoint(event.pos):
                     run = launch()
                     break
+    save_config(config, CONFIG_PATH)  # все пути выхода из меню
     pygame.quit()
 
 
