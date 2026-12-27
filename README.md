@@ -35,7 +35,7 @@ A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.12
 - pygame
 
 ## Install and run
