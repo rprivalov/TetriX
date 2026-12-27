@@ -162,6 +162,7 @@ tetrix.py          # Код игры (логика + отрисовка)
 tests/             # Тесты pytest
 docs/              # Журнал задач и документация
 GIGACODE.md        # Правила и стандарты проекта
+AGENTS.md          # Точка входа для Perplexity и других агентов
 requirements.txt   # Зависимости для запуска
 requirements-dev.txt # Зависимости для разработки (включая pytest)
 pytest.ini         # Настройки pytest
