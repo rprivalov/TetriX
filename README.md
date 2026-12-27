@@ -4,6 +4,8 @@ Tetris game, X version, written in Python with pygame.
 
 [Русская версия](README.ru.md)
 
+Version: 1.0
+
 ## Description
 
 A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L, T). Features progressive difficulty through levels, a scoring system for line clears and hard drops, pause functionality, and persistent high score.
