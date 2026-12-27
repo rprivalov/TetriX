@@ -71,6 +71,7 @@ The settings screen shows parameters as a two-column table of names and values; 
 | ↓ | Move down |
 | Space | Hard drop (instant place) |
 | P | Pause / Resume |
+| Escape | Back to the settings screen (high score is saved) |
 | Any key on Game Over | Return to settings |
 
 ## High Score
@@ -106,7 +107,7 @@ A yellow warning is shown if the window still exceeds screen size.
 
 ## Game Panel
 
-All panel text is drawn by `draw_slot_text`. Places 1–8 hold labels and values, 9–10 are reserved, 11 holds "Next Shape" and the preview, centered under the label. A call without a number takes the next place; a call past place 10 raises `ValueError`. The pointer is reset every frame. The "TetriX" title is not numbered. "Paused" is centered on the playfield.
+All panel text is drawn by `draw_slot_text`. Places 1–8 hold score, level and lines, places 9–10 hold "To next level" and the number of rows left, 11 holds "Next Shape" and the preview, centered under the label. A call without a number takes the next place; a call past place 10 raises `ValueError`. The pointer is reset every frame. The "TetriX" title is not numbered. "Paused" is centered on the playfield.
 
 ## Functions
 
@@ -117,6 +118,7 @@ All panel text is drawn by `draw_slot_text`. Places 1–8 hold labels and values
 | `line_clear_score(cleared, config)` | Points for clearing N lines at once (0 when cleared=0) |
 | `hard_drop_score(cells, config)` | Points for hard drop (cells × hard_drop_points) |
 | `calculate_level(total_cleared_rows, config)` | Current level: 1 + rows // rows_per_level |
+| `rows_to_next_level(total_cleared_rows, config)` | Rows left until the next level |
 | `calculate_fall_speed(level, config)` | Fall interval in seconds for a given level |
 | `read_highscore(filepath)` | Read high score from JSON file (returns 0 on error) |
 | `save_highscore(score, filepath)` | Save new high score if `score > current` |
@@ -163,7 +165,7 @@ All panel text is drawn by `draw_slot_text`. Places 1–8 hold labels and values
 | `draw_pause_overlay(surface[, config])` | "Paused" text centered on the playfield |
 | `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Text at a numbered place |
 | `draw_checkbox(surface, xy, checked, color)` | Checkbox with a tick |
-| `draw_score(surface, score, level, lines, high_score[, config])` | Dashboard: score, level, lines, high score |
+| `draw_score(surface, score, level, lines, high_score, to_next[, config])` | Dashboard: score, level, lines, high score, progress |
 | `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Settings screen |
 | `draw_title(surface, xy[, center_x])` | TetriX title |
 
