@@ -8,4 +8,5 @@ env/
 .DS_Store
 .gigacode/plans/
 tetrix_highscore.json
+tetrix_config.json
 *~

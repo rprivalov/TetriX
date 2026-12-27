@@ -4,7 +4,12 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pytest
 
-from tetrix import calculate_fall_speed, calculate_level
+from tetrix import calculate_fall_speed, calculate_level, get_default_config
+
+
+@pytest.fixture
+def config():
+    return get_default_config()
 
 
 @pytest.mark.parametrize("total_cleared, expected", [
@@ -15,8 +20,8 @@ from tetrix import calculate_fall_speed, calculate_level
     (20, 5),
     (99, 20),
 ])
-def test_calculate_level(total_cleared, expected):
-    assert calculate_level(total_cleared) == expected
+def test_calculate_level(total_cleared, expected, config):
+    assert calculate_level(total_cleared, config) == expected
 
 
 @pytest.mark.parametrize("level, expected", [
@@ -27,5 +32,5 @@ def test_calculate_level(total_cleared, expected):
     (10, 0.05),
     (20, 0.05),
 ])
-def test_calculate_fall_speed(level, expected):
-    assert calculate_fall_speed(level) == pytest.approx(expected)
+def test_calculate_fall_speed(level, expected, config):
+    assert calculate_fall_speed(level, config) == pytest.approx(expected)
