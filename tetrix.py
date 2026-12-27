@@ -122,6 +122,7 @@ STRINGS = {
         "your_score": "Your Score",
         "level": "Current Level",
         "lines": "Lines cleared",
+        "to_next_level": "To next level",
         "next_shape": "Next Shape",
         "paused": "Paused",
         "game_over": "Game Over!",
@@ -275,6 +276,12 @@ def hard_drop_score(cells: int, config: dict) -> int:
 
 def calculate_level(total_cleared_rows: int, config: dict) -> int:
     return 1 + total_cleared_rows // config["rows_per_level"]
+
+
+def rows_to_next_level(total_cleared_rows: int, config: dict) -> int:
+    """Сколько рядов осталось очистить до следующего уровня."""
+    per_level = config["rows_per_level"]
+    return per_level - total_cleared_rows % per_level
 
 
 def calculate_fall_speed(level: int, config: dict) -> float:
@@ -816,7 +823,7 @@ def draw_settings_screen(surface, config, selected_index, screen_w, screen_h):
         surface.blit(warn, (SETTINGS_WIN_W // 2 - warn.get_width() // 2, hy - 50))
 
 
-def draw_score(surface, score, level, lines, high_score, config=None):
+def draw_score(surface, score, level, lines, high_score, to_next, config=None):
     font = pygame.font.SysFont('comicsans', 30, bold=True, italic=True)
     origin = dashb_xy if config is None else config["dashb_xy"]
     rows = [
@@ -828,6 +835,8 @@ def draw_score(surface, score, level, lines, high_score, config=None):
         (str(level), PANEL_VALUE_COLOR),
         (tr("lines"), PANEL_LABEL_COLOR),
         (str(lines), PANEL_VALUE_COLOR),
+        (tr("to_next_level"), PANEL_LABEL_COLOR),
+        (str(to_next), PANEL_VALUE_COLOR),
     ]
     for text, color in rows:
         draw_slot_text(surface, text, font, PANEL_CURSOR, origin,
@@ -873,7 +882,7 @@ def run_game_session(config: dict) -> bool:
 
 
 def main(main_window: pygame.Surface, config: dict) -> bool:
-    """Возвращает True (игра окончена) или False (окно закрыто)."""
+    """Возвращает True (игра окончена или Esc) или False (окно закрыто)."""
     pygame.key.set_repeat(0, 0)  # выключить повтор клавиш
     # Установить атрибуты класса Piece
     Piece.rows = config["Piece_rows"]
@@ -913,6 +922,11 @@ def main(main_window: pygame.Surface, config: dict) -> bool:
                 return False  # окно закрыто
 
             if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    save_highscore(score)
+                    save_config(config)
+                    return True  # выход на экран настроек
+
                 if event.key == pygame.K_p:
                     paused = toggle_paused(paused)
                     continue
@@ -965,7 +979,8 @@ def main(main_window: pygame.Surface, config: dict) -> bool:
 
         draw_window(main_window, grid, config)
         draw_next_shape(main_window, next_piece, config)
-        draw_score(main_window, score, level, total_cleared_rows, high_score, config)
+        draw_score(main_window, score, level, total_cleared_rows, high_score,
+                   rows_to_next_level(total_cleared_rows, config), config)
         if paused:
             draw_pause_overlay(main_window, config)
         pygame.display.update()

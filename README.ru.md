@@ -71,6 +71,7 @@ python tetrix.py
 | ↓ | Двигать вниз |
 | Пробел | Hard drop (мгновенное падение) |
 | P | Пауза / Возобновить |
+| Escape | Выйти на экран настроек (рекорд сохраняется) |
 | Любая клавиша на Game Over | Вернуться в настройки |
 
 ## Рекорд
@@ -106,7 +107,7 @@ python tetrix.py
 
 ## Игровая панель
 
-Весь текст панели выводит `draw_slot_text`. Места 1–8 заняты надписями и значениями, 9–10 в резерве, на месте 11 «Next Shape» и следующая фигура по центру под надписью. Вызов без номера занимает следующее место, вызов после места 10 даёт `ValueError`. Указатель сбрасывается в каждом кадре. Заголовок «TetriX» вне нумерации. «Paused» выводится по центру игрового поля.
+Весь текст панели выводит `draw_slot_text`. Места 1–8 заняты счётом, уровнем и рядами, на местах 9–10 «To next level» и число рядов до следующего уровня, на месте 11 «Next Shape» и следующая фигура по центру под надписью. Вызов без номера занимает следующее место, вызов после места 10 даёт `ValueError`. Указатель сбрасывается в каждом кадре. Заголовок «TetriX» вне нумерации. «Paused» выводится по центру игрового поля.
 
 ## Функции
 
@@ -117,6 +118,7 @@ python tetrix.py
 | `line_clear_score(cleared, config)` | Очки за очистку N рядов сразу (0 при cleared=0) |
 | `hard_drop_score(cells, config)` | Очки за hard drop (ряды × hard_drop_points) |
 | `calculate_level(total_cleared_rows, config)` | Текущий уровень: 1 + ряды // rows_per_level |
+| `rows_to_next_level(total_cleared_rows, config)` | Сколько рядов осталось до следующего уровня |
 | `calculate_fall_speed(level, config)` | Интервал падения для уровня |
 | `read_highscore(filepath)` | Считать рекорд из JSON (0 при ошибке) |
 | `save_highscore(score, filepath)` | Сохранить рекорд, если `score > current` |
@@ -163,7 +165,7 @@ python tetrix.py
 | `draw_pause_overlay(surface[, config])` | Надпись «Paused» по центру игрового поля |
 | `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Надпись на пронумерованном месте |
 | `draw_checkbox(surface, xy, checked, color)` | Квадрат с галочкой |
-| `draw_score(surface, score, level, lines, high_score[, config])` | Панель: счёт, уровень, ряды, рекорд |
+| `draw_score(surface, score, level, lines, high_score, to_next[, config])` | Панель: счёт, уровень, ряды, рекорд, прогресс |
 | `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Экран настроек |
 | `draw_title(surface, xy[, center_x])` | Заголовок TetriX |
 
