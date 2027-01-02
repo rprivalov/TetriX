@@ -1,50 +1,43 @@
-import os
-
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+"""Пауза и отсчёт времени падения."""
+import random
 
 import pytest
 
-from tetrix import toggle_paused, advance_fall_time
+from model.game import Game
+from model.settings import Settings
 
 
-# ============================================================
-# toggle_paused
-# ============================================================
-
-def test_toggle_paused_false_becomes_true():
-    """toggle_paused(False) == True"""
-    assert toggle_paused(False) is True
+@pytest.fixture
+def game():
+    return Game(Settings(), random.Random(1))
 
 
-def test_toggle_paused_true_becomes_false():
-    """toggle_paused(True) == False"""
-    assert toggle_paused(True) is False
+# Переключение паузы
+
+def test_game_starts_without_pause(game):
+    assert game.paused is False
 
 
-def test_toggle_paused_double_call():
-    """toggle_paused(toggle_paused(False)) == False (двойной вызов возвращает исходное)"""
-    assert toggle_paused(toggle_paused(False)) is False
+def test_toggle_pause(game):
+    game.toggle_pause()
+    assert game.paused is True
 
 
-# ============================================================
-# advance_fall_time(paused, fall_time, delta_ms)
-# ============================================================
-
-def test_advance_fall_time_paused():
-    """advance_fall_time(True, 100.0, 50.0) == 0.0 (пауза)"""
-    assert advance_fall_time(True, 100.0, 50.0) == pytest.approx(0.0)
+def test_toggle_pause_twice(game):
+    game.toggle_pause()
+    game.toggle_pause()
+    assert game.paused is False
 
 
-def test_advance_fall_time_not_paused():
-    """advance_fall_time(False, 100.0, 50.0) == 150.0 (без паузы)"""
-    assert advance_fall_time(False, 100.0, 50.0) == pytest.approx(150.0)
+# Время падения: кадр добавляет delta_ms, на паузе время обнуляется
 
-
-def test_advance_fall_time_zero_delta():
-    """advance_fall_time(False, 0.0, 0.0) == 0.0 (delta_ms = 0)"""
-    assert advance_fall_time(False, 0.0, 0.0) == pytest.approx(0.0)
-
-
-def test_advance_fall_time_paused_zero_delta():
-    """advance_fall_time(True, 100.0, 0.0) == 0.0 (пауза, delta 0)"""
-    assert advance_fall_time(True, 100.0, 0.0) == pytest.approx(0.0)
+@pytest.mark.parametrize("paused, fall_time, delta_ms, expected", [
+    (True, 100.0, 50.0, 0.0),
+    (False, 100.0, 50.0, 150.0),
+    (False, 0.0, 0.0, 0.0),
+    (True, 100.0, 0.0, 0.0),
+])
+def test_fall_time(game, paused, fall_time, delta_ms, expected):
+    game.paused, game.fall_time = paused, fall_time
+    game.begin_frame(delta_ms)
+    assert game.fall_time == pytest.approx(expected)

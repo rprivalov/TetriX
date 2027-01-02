@@ -4,7 +4,7 @@ Tetris game, X version, written in Python with pygame.
 
 [Русская версия](README.ru.md)
 
-Version: 1.2
+Version: 2.0
 
 ## Description
 
@@ -116,74 +116,33 @@ A yellow warning is shown if the window still exceeds screen size.
 
 ## Game Panel
 
-All panel text is drawn by `draw_slot_text`. Places 1–8 hold score, level and lines, places 9–10 hold "To next level" and the number of rows left, 11 holds "Next Shape" and the preview, centered under the label. A call without a number takes the next place; a call past place 10 raises `ValueError`. The pointer is reset every frame. The "TetriX" title is not numbered. "Paused" is centered on the playfield.
+All panel text is drawn by `TextPainter.draw_slot`, `SlotCursor` hands out the places. Places 1–8 hold score, level and lines, places 9–10 hold "To next level" and the number of rows left, 11 holds "Next Shape" and the preview, centered under the label. A call without a number takes the next place; a call past place 10 raises `ValueError`. The pointer is reset every frame. The "TetriX" title is not numbered. "Paused" is centered on the playfield.
 
-## Functions
+## Architecture
 
-### Logic (no pygame)
+`tetrix.py` only starts `App`. The code follows MVC: `model/` does not know about pygame, `view/` draws the state without changing it, `controller/` handles events and connects the two.
 
-| Function | Purpose |
-|----------|---------|
-| `line_clear_score(cleared, config)` | Points for clearing N lines at once (0 when cleared=0) |
-| `hard_drop_score(cells, config)` | Points for hard drop (cells × hard_drop_points) |
-| `calculate_level(total_cleared_rows, config)` | Current level: 1 + rows // rows_per_level |
-| `rows_to_next_level(total_cleared_rows, config)` | Rows left until the next level |
-| `calculate_fall_speed(level, config)` | Fall interval in seconds for a given level |
-| `read_highscore(filepath)` | Read high score from JSON file (returns 0 on error) |
-| `save_highscore(score, filepath)` | Save new high score if `score > current` |
-| `toggle_paused(paused)` | Toggle pause state |
-| `advance_fall_time(paused, fall_time, delta_ms)` | Advance timer (returns 0 when paused) |
-| `create_grid(locked_positions, config)` | Build grid from locked positions |
-| `convert_shape_form(shape)` | Convert shape object to screen positions |
-| `valid_space(shape, grid, config)` | Check if shape can move to current position |
-| `check_lost(positions)` | True if any locked piece is in the top row |
-| `get_shape(config)` | Generate a random piece at the top center |
-| `clear_rows(grid, locked)` | Remove full rows, shift blocks down, return count |
-| `load_config(path)` | Load config from JSON (DEFAULT_CONFIG on error) |
-| `save_config(config, path)` | Save config to JSON |
-| `validate_config(raw)` | Validation with fallback to DEFAULT_CONFIG |
-| `recalculate_derived(config)` | Recalculate derived sizes |
-| `get_default_config()` | Copy of DEFAULT_CONFIG for tests |
-| `toggle_setting(config, key)` | Toggle bool value |
-| `adjust_setting(config, key, direction)` | Change value (value + direction × step, clamp) |
-| `max_block_size(screen_w, screen_h, cols, rows)` | Max block size for screen |
-| `get_screen_size(screen_info)` | Screen size from pygame.display.Info() |
-| `clamp_config_to_screen(config, screen_w, screen_h)` | Reduce block_size if window does not fit |
-| `move_selection(index, direction, count)` | Cyclic selection |
-| `tr(key)` | String in the selected language, English otherwise |
-| `load_translations(path)` | Load translations from JSON |
-| `set_language(code)` | Select a language (unknown code means "en") |
-| `fit_font_size(measure, text, max_width, size, min_size)` | Font size at which the text fits |
-| `overlay_width(config)` | Width available for pause and game over text |
-| `change_setting(config, key, direction, path)` | Change a setting; save the language at once |
-| `resolve_slot(pointer, slot, count, reserved)` | Place number and new pointer |
-| `slot_position(slot, origin, step)` | Coordinates of a place |
-| `SlotCursor` | Place pointer: `take([slot])`, `reset()` |
-| `center_in_rect(size, rect)` | Center an object in a rectangle |
-| `preview_area(x, y, label_width, block_size)` | Next shape area under its label |
-| `shape_offset(form, block_size, area)` | Center the shape's filled cells |
-| `pause_position(size, field)` | "Paused" position on the playfield |
-| `settings_field_positions(slot, top)` | Name and value positions of a settings row |
-| `settings_hint_key(selected, fields)` | Hint key for the selected row |
-| `game_over_finished(elapsed_ms, key_pressed)` | Whether to close the Game Over message |
-| `wait_game_over()` | Keep Game Over up to 30 s or until a key press |
-
-### Drawing (pygame only)
-
-| Function | Purpose |
-|----------|---------|
-| `draw_text_middle(surface, text, size, color[, text_y, config])` | Text centered on the playfield (on screen without config) |
-| `draw_grid(surface, row, col[, config])` | Draw grid lines (if show_grid=True) |
-| `draw_window(surface, grid[, config])` | Clear screen, draw title and grid cells |
-| `draw_next_shape(surface, shape[, config])` | Preview the next piece |
-| `draw_pause_overlay(surface[, config])` | "Paused" text centered on the playfield |
-| `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Text at a numbered place |
-| `draw_checkbox(surface, xy, checked, color)` | Checkbox with a tick |
-| `draw_score(surface, score, level, lines, high_score, to_next[, config])` | Dashboard: score, level, lines, high score, progress |
-| `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Settings screen |
-| `draw_title(surface, xy[, center_x])` | TetriX title |
-| `fit_font(text, size, max_width[, bold, italic])` | Font that fits the width |
-| `place_font(key, font)` | Font for a string according to its place |
+| Package | Class | Purpose |
+|---------|-------|---------|
+| `model/` | `Piece` | Falling piece: shape, color, rotation, cells |
+| `model/` | `Board` | Locked cells, collisions, row clearing, loss check |
+| `model/` | `GameRules` | Scores, levels, fall speed |
+| `model/` | `Game` | One game: frame order, moves, score, pause |
+| `model/` | `Settings` | Setting values, ranges, validation, changes |
+| `model/` | `SettingsStore` | Reads and writes `tetrix_config.json` |
+| `model/` | `HighscoreStore` | Reads and writes `tetrix_highscore.json` |
+| `model/` | `Translator` | UI strings in the selected language |
+| `model/` | `GameLayout` | Window, playfield and panel geometry |
+| `model/` | `ScreenLimits` | Largest block for the screen, size warning |
+| `model/` | `SlotCursor` | Numbered places for text |
+| `view/` | `TextPainter` | Fonts, fitting text to its place, title |
+| `view/` | `SettingsView` | Settings screen |
+| `view/` | `GameView` | Playfield, panel, pause, Game Over |
+| `controller/` | `App` | Startup, screen switching, saving |
+| `controller/` | `SettingsController` | Keys and mouse on the settings screen |
+| `controller/` | `GameController` | Keys during the game |
+| `controller/` | `GameOverController` | Waiting on Game Over |
+| `controller/` | `Action` | What the controllers ask `App` to do |
 
 ## Tests
 
@@ -193,12 +152,15 @@ Run all tests with pytest:
 pytest
 ```
 
-Tests cover pure logic functions only (no drawing). File I/O is tested via `tmp_path`.
+Tests cover the logic, event handling and data files; the look of the frames is checked by hand. File I/O is tested via `tmp_path`.
 
 ## Project Structure
 
 ```
-tetrix.py          # Game code (logic + rendering)
+tetrix.py          # Entry point and VERSION
+model/             # Rules, game state, settings, data files (no pygame)
+view/              # Drawing
+controller/        # Events, screens, saving
 tetrix_i18n.json   # UI translations
 tests/             # pytest test files
 docs/              # Task log and docs

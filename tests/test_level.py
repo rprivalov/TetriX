@@ -1,15 +1,12 @@
-import os
-
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-
 import pytest
 
-from tetrix import calculate_fall_speed, calculate_level, get_default_config
+from model.game_rules import GameRules
+from model.settings import Settings
 
 
 @pytest.fixture
-def config():
-    return get_default_config()
+def rules():
+    return GameRules(Settings())
 
 
 @pytest.mark.parametrize("total_cleared, expected", [
@@ -20,8 +17,8 @@ def config():
     (20, 5),
     (99, 20),
 ])
-def test_calculate_level(total_cleared, expected, config):
-    assert calculate_level(total_cleared, config) == expected
+def test_calculate_level(total_cleared, expected, rules):
+    assert rules.level(total_cleared) == expected
 
 
 @pytest.mark.parametrize("level, expected", [
@@ -32,5 +29,5 @@ def test_calculate_level(total_cleared, expected, config):
     (10, 0.05),
     (20, 0.05),
 ])
-def test_calculate_fall_speed(level, expected, config):
-    assert calculate_fall_speed(level, config) == pytest.approx(expected)
+def test_calculate_fall_speed(level, expected, rules):
+    assert rules.fall_speed(level) == pytest.approx(expected)
