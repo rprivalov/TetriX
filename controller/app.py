@@ -46,7 +46,7 @@ class App:
         self.translator.set_language(self.settings.language)
         self.settings.fit_to(self.limits)
         self.text = TextPainter(self.translator)
-        self.settings_view = SettingsView(self.text)
+        self.settings_view = SettingsView(TextPainter(self.translator, SettingsView.FONT))
         self.menu = SettingsController(self.settings, self.limits, self.translator,
                                        self.store, self.settings_view)
         self._open_menu()
@@ -100,7 +100,7 @@ class App:
     def _draw_menu(self) -> None:
         warning = self.limits.too_big(GameLayout(self.settings))
         self.settings_view.draw(self.screen, self.settings, self.menu.ROWS,
-                                self.menu.selected, self.menu.hint_key, warning)
+                                self.menu.selected, warning)
         pygame.display.update()
 
     def _launch(self) -> bool:

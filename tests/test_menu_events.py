@@ -42,8 +42,8 @@ class MenuRun:
         self.frames_read += 1
         frame = next(self._events, [QUIT])
         if callable(frame):  # событиям мыши нужна уже нарисованная кнопка
-            frame = frame(self.app.settings_view.start_rect)
-        return [pygame.event.Event(pygame.KEYDOWN, key=event)
+            frame = frame(self.app.settings_view)
+        return [pygame.event.Event(pygame.KEYDOWN, key=event, mod=0)
                 if isinstance(event, int) else event for event in frame]
 
 
@@ -53,8 +53,9 @@ def menu(monkeypatch, tmp_path):
 
 
 def click(button):
-    return lambda rect: [pygame.event.Event(
-        pygame.MOUSEBUTTONDOWN, button=button, pos=rect.center)]
+    """Щелчок по кнопке запуска."""
+    return lambda view: [pygame.event.Event(
+        pygame.MOUSEBUTTONDOWN, button=button, pos=view.hitboxes[-1][0].center)]
 
 
 def test_space_on_number_does_nothing(menu):

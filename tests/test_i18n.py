@@ -194,7 +194,7 @@ def run_menu(monkeypatch, tmp_path, frames):
 
 
 def key(code):
-    return pygame.event.Event(pygame.KEYDOWN, key=code)
+    return pygame.event.Event(pygame.KEYDOWN, key=code, mod=0)
 
 
 @pytest.mark.parametrize("last", [
@@ -226,11 +226,12 @@ def test_fit_font_size(max_width, expected):
     assert size == expected
 
 
+@pytest.mark.parametrize("font_name", [TextPainter.FONT, SettingsView.FONT])
 @pytest.mark.parametrize("code", CODES)
-def test_texts_fit_their_places(translator, code):
+def test_texts_fit_their_places(translator, code, font_name):
     pygame.font.init()
     translator.set_language(code)
-    painter = TextPainter(translator)
+    painter = TextPainter(translator, font_name)
     assert set(TextPainter.PLACES) == set(Translator.BUILTIN)
     for key_id, (size, bold, italic, width) in TextPainter.PLACES.items():
         text = translator.tr(key_id)
@@ -243,8 +244,8 @@ def test_texts_fit_their_places(translator, code):
 @pytest.mark.parametrize("code", CODES)
 def test_language_names_fit(translator, code):
     pygame.font.init()
-    name, width = SettingsView.LANGUAGE_NAMES[code], SettingsView.LANGUAGE_WIDTH
-    font = TextPainter(translator).fit(name, 24, width)
+    name, width = SettingsView.LANGUAGE_NAMES[code], SettingsView.VALUE_WIDTH
+    font = TextPainter(translator, SettingsView.FONT).fit(name, 24, width)
     assert font.size(name)[0] <= width
 
 

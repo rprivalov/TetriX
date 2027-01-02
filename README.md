@@ -50,7 +50,7 @@ pip install -r requirements.txt
 python tetrix.py
 ```
 
-The settings screen shows parameters as a two-column table of names and values; `show_grid` is a checkbox. A hint on how to change the value appears next to the selected row only.
+Each row of the settings screen has a name on the left and a value between `<` and `>`. The selected row is framed, the key hint is at the bottom.
 
 ## Controls
 
@@ -59,10 +59,12 @@ The settings screen shows parameters as a two-column table of names and values; 
 |-----|--------|
 | ↑ / ↓ | Select field |
 | ← / → | Change value or language |
-| Space | Toggle show_grid (checkbox) |
+| Shift + ← / → | Change a number by 10 steps |
+| Space | Toggle show_grid |
 | Enter / KP_Enter | Start game |
 | Escape | Quit |
-| Mouse click on button | Start game |
+| Click on `<` or `>` | Change value (Shift: 10 steps) |
+| Click on the button | Start game |
 
 ### In Game
 | Key | Action |
@@ -94,7 +96,7 @@ If the file is missing or invalid, default values are used.
 | `block_size` | int | 30 | 15–60 | Screen (step 5) |
 | `board_width` | int | 10 | 5–30 | Screen |
 | `board_height` | int | 20 | 10–40 | Screen |
-| `show_grid` | bool | True | True/False | Screen (Space) |
+| `show_grid` | bool | True | True/False | Screen |
 | `language` | str | "en" | en, ru, fr, de, es, it | Screen |
 | `fall_speed` | float | 0.45 | 0.10–1.00 | File only |
 | `level_speed_step` | float | 0.05 | 0.01–0.10 | File only |
