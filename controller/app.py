@@ -76,7 +76,7 @@ class App:
             pygame.display.update()
 
         self._save_game(game)
-        view.draw_game_over(screen, game.score)
+        view.draw_game_over(screen, game.score, game.score > high_score)
         pygame.display.update()
         return GameOverController().wait()
 
