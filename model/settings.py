@@ -20,6 +20,7 @@ class Settings:
         "hard_drop_points": (int, 1, 10),
     }
     STEPS: ClassVar[dict] = {"block_size": 5, "board_width": 1, "board_height": 1}
+    FAST_FACTOR: ClassVar[int] = 10  # шаг с Shift
 
     block_size: int = 30
     board_width: int = 10
@@ -50,14 +51,15 @@ class Settings:
         """Переключает параметр «да/нет»."""
         setattr(self, name, not getattr(self, name))
 
-    def change(self, name: str, direction: int) -> None:
-        """Меняет параметр на один шаг (direction: -1 или 1)."""
+    def change(self, name: str, direction: int, fast: bool = False) -> None:
+        """Меняет параметр на шаг (direction: -1 или 1), число при fast — на десять."""
         if name == "language":
             index = self.LANGUAGES.index(self.language) + direction
             self.language = self.LANGUAGES[index % len(self.LANGUAGES)]
         elif name in self.STEPS:
             _type, low, high = self.RANGES[name]
-            value = getattr(self, name) + direction * self.STEPS[name]
+            step = self.STEPS[name] * (self.FAST_FACTOR if fast else 1)
+            value = getattr(self, name) + direction * step
             setattr(self, name, max(low, min(value, high)))
         elif name == "show_grid":
             self.toggle(name)

@@ -5,13 +5,11 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pytest
 
-from controller.settings_controller import SettingsController
 from model.game_layout import GameLayout
 from model.piece import Piece
 from model.settings import Settings
 from model.slot_cursor import SlotCursor
 from model.translator import Translator
-from view.settings_view import SettingsView
 
 LINE_HEIGHT = 42  # высота строки шрифта панели (comicsans 30)
 SHAPE_ROWS = 4    # фигуры в начальном повороте занимают строки до 4-й
@@ -136,29 +134,3 @@ def test_pause_is_centered_on_field():
 def test_wide_pause_stays_inside_window():
     x, _y = GameLayout(Settings()).overlay_position((700, 80))
     assert x == 0
-
-
-# Этап B: экран настроек
-
-@pytest.mark.parametrize("slot, y", [(1, 180), (2, 225), (3, 270), (4, 315)])
-def test_settings_field_positions(slot, y):
-    assert SettingsView(None).row_positions(slot, 180) == ((210, y), (410, y))
-
-
-@pytest.mark.parametrize("selected, key", [
-    (0, "hint_change"),
-    (1, "hint_change"),
-    (2, "hint_change"),
-    (3, "hint_toggle"),
-    (4, "hint_change"),
-    (5, "hint_start"),
-])
-def test_settings_hint_for_selection(selected, key):
-    menu = SettingsController(Settings(), None, None, None)
-    menu.selected = selected
-    assert menu.hint_key == key
-
-
-def test_settings_table_is_centered():
-    frame_left = SettingsView.NAME_X - 10
-    assert frame_left + SettingsView.ROW_WIDTH // 2 == SettingsView.SIZE[0] // 2

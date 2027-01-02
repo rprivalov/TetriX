@@ -268,9 +268,9 @@ class TestTr:
     def test_tr_start_game(self, tr):
         assert tr("start_game") == "Start Game"
 
-    # 33. tr("hint_select") не содержит ↑↓←→
+    # 33. tr("hint") не содержит ↑↓←→
     def test_tr_no_arrows(self, tr):
-        result = tr("hint_select")
+        result = tr("hint")
         assert "↑" not in result
         assert "↓" not in result
         assert "←" not in result
