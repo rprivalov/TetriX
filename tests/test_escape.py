@@ -6,39 +6,39 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 import pytest
 
-import tetrix
+from controller.app import App
+from controller.game_over_controller import GameOverController
+from view.game_view import GameView
 
 
 def _key(key):
     return pygame.event.Event(pygame.KEYDOWN, key=key)
 
 
-def _run_game(monkeypatch, frames):
-    """Запускает main с заданными событиями по кадрам."""
+def _run_game(monkeypatch, tmp_path, frames):
+    """Проводит партию с заданными событиями по кадрам."""
     calls = {"highscore": [], "config": 0, "texts": [], "wait": 0}
 
-    def save_config(*args, **kwargs):
+    def save_config(settings):
         calls["config"] += 1
 
-    def wait_game_over():
+    def wait(controller):
         calls["wait"] += 1
         return True
 
     events = iter(frames)
-    monkeypatch.setattr(tetrix, "read_highscore", lambda *a, **k: 0)
-    monkeypatch.setattr(tetrix, "save_highscore",
-                        lambda score, *a, **k: calls["highscore"].append(score))
-    monkeypatch.setattr(tetrix, "save_config", save_config)
-    monkeypatch.setattr(tetrix, "draw_text_middle",
-                        lambda surface, text, *a, **k: calls["texts"].append(text) or 0)
-    monkeypatch.setattr(tetrix, "wait_game_over", wait_game_over)
-    pygame.init()
-    config = tetrix.recalculate_derived(tetrix.get_default_config())
-    screen = pygame.display.set_mode((config["s_width"], config["s_height"]))
+    monkeypatch.setattr(GameView, "draw_game_over",
+                        lambda view, surface, score: calls["texts"].append(score))
+    monkeypatch.setattr(GameOverController, "wait", wait)
     # если Esc не сработает, кадры кончатся и придёт закрытие окна
     monkeypatch.setattr(pygame.event, "get",
                         lambda: next(events, [pygame.event.Event(pygame.QUIT)]))
-    result = tetrix.main(screen, config)
+    pygame.init()
+    app = App(tmp_path, "test")
+    app.prepare()
+    monkeypatch.setattr(app.highscores, "save", calls["highscore"].append)
+    monkeypatch.setattr(app.store, "save", save_config)
+    result = app.play()
     pygame.quit()
     return result, calls
 
@@ -47,8 +47,8 @@ def _run_game(monkeypatch, frames):
     [[_key(pygame.K_ESCAPE)]],
     [[_key(pygame.K_p)], [_key(pygame.K_ESCAPE)]],
 ], ids=["игра", "пауза"])
-def test_escape_returns_to_menu(monkeypatch, frames):
-    result, calls = _run_game(monkeypatch, frames)
+def test_escape_returns_to_menu(monkeypatch, tmp_path, frames):
+    result, calls = _run_game(monkeypatch, tmp_path, frames)
     assert result is True
     assert calls["highscore"] == [0]
     assert calls["config"] == 1
@@ -56,6 +56,6 @@ def test_escape_returns_to_menu(monkeypatch, frames):
     assert calls["wait"] == 0
 
 
-def test_window_close_still_returns_false(monkeypatch):
-    result, _calls = _run_game(monkeypatch, [])
+def test_window_close_still_returns_false(monkeypatch, tmp_path):
+    result, _calls = _run_game(monkeypatch, tmp_path, [])
     assert result is False

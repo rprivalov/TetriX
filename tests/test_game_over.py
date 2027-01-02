@@ -6,23 +6,22 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 import pytest
 
-import tetrix
+from controller.app import App
+from controller.game_over_controller import GameOverController
+from model.board import Board
+from view.game_view import GameView
 
 
-def test_game_over_texts_are_shown(monkeypatch):
+def test_game_over_texts_are_shown(monkeypatch, tmp_path):
     shown = []
-    monkeypatch.setattr(tetrix, "check_lost", lambda positions: True)
-    monkeypatch.setattr(tetrix, "read_highscore", lambda *a, **k: 0)
-    monkeypatch.setattr(tetrix, "save_highscore", lambda *a, **k: None)
-    monkeypatch.setattr(tetrix, "save_config", lambda *a, **k: None)
-    monkeypatch.setattr(tetrix, "draw_text_middle",
-                        lambda surface, text, *a, **k: shown.append(text) or 0)
-    monkeypatch.setattr(tetrix, "wait_game_over", lambda: True)
+    monkeypatch.setattr(Board, "lost", property(lambda board: True))
+    monkeypatch.setattr(GameView, "_draw_middle",
+                        lambda view, surface, text, *args: shown.append(text))
+    monkeypatch.setattr(GameOverController, "wait", lambda controller: True)
     pygame.init()
-    config = tetrix.recalculate_derived(tetrix.get_default_config())
-    screen = pygame.display.set_mode((config["s_width"], config["s_height"]))
-
-    assert tetrix.main(screen, config) is True
+    app = App(tmp_path, "test")
+    app.prepare()
+    assert app.play() is True
     assert shown == ["Game Over!", "Your Score: 0"]
     pygame.quit()
 
@@ -35,7 +34,7 @@ def test_game_over_texts_are_shown(monkeypatch):
     (30000, False, True),
 ])
 def test_game_over_finished(elapsed, key_pressed, finished):
-    assert tetrix.game_over_finished(elapsed, key_pressed) is finished
+    assert GameOverController().finished(elapsed, key_pressed) is finished
 
 
 def _fake_wait(monkeypatch, ticks, events):
@@ -48,14 +47,14 @@ def _fake_wait(monkeypatch, ticks, events):
 def test_wait_ends_on_key(monkeypatch):
     key = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)
     _fake_wait(monkeypatch, [0, 1000], [[key]])
-    assert tetrix.wait_game_over() is True
+    assert GameOverController().wait() is True
 
 
 def test_wait_ends_on_timeout(monkeypatch):
     _fake_wait(monkeypatch, [0, 1000, 30000], [[], []])
-    assert tetrix.wait_game_over() is True
+    assert GameOverController().wait() is True
 
 
 def test_wait_window_closed(monkeypatch):
     _fake_wait(monkeypatch, [0, 100], [[pygame.event.Event(pygame.QUIT)]])
-    assert tetrix.wait_game_over() is False
+    assert GameOverController().wait() is False

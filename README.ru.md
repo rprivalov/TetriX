@@ -4,7 +4,7 @@
 
 [English version](README.md)
 
-Версия: 1.2
+Версия: 2.0
 
 ## Описание
 
@@ -116,74 +116,33 @@ python tetrix.py
 
 ## Игровая панель
 
-Весь текст панели выводит `draw_slot_text`. Места 1–8 заняты счётом, уровнем и рядами, на местах 9–10 «To next level» и число рядов до следующего уровня, на месте 11 «Next Shape» и следующая фигура по центру под надписью. Вызов без номера занимает следующее место, вызов после места 10 даёт `ValueError`. Указатель сбрасывается в каждом кадре. Заголовок «TetriX» вне нумерации. «Paused» выводится по центру игрового поля.
+Весь текст панели выводит `TextPainter.draw_slot`, места выдаёт `SlotCursor`. Места 1–8 заняты счётом, уровнем и рядами, на местах 9–10 «To next level» и число рядов до следующего уровня, на месте 11 «Next Shape» и следующая фигура по центру под надписью. Вызов без номера занимает следующее место, вызов после места 10 даёт `ValueError`. Указатель сбрасывается в каждом кадре. Заголовок «TetriX» вне нумерации. «Paused» выводится по центру игрового поля.
 
-## Функции
+## Архитектура
 
-### Логика (без pygame)
+`tetrix.py` только запускает `App`. Код построен по MVC: `model/` не знает о pygame, `view/` рисует состояние и не меняет его, `controller/` обрабатывает события и связывает их.
 
-| Функция | Назначение |
-|---------|------------|
-| `line_clear_score(cleared, config)` | Очки за очистку N рядов сразу (0 при cleared=0) |
-| `hard_drop_score(cells, config)` | Очки за hard drop (ряды × hard_drop_points) |
-| `calculate_level(total_cleared_rows, config)` | Текущий уровень: 1 + ряды // rows_per_level |
-| `rows_to_next_level(total_cleared_rows, config)` | Сколько рядов осталось до следующего уровня |
-| `calculate_fall_speed(level, config)` | Интервал падения для уровня |
-| `read_highscore(filepath)` | Считать рекорд из JSON (0 при ошибке) |
-| `save_highscore(score, filepath)` | Сохранить рекорд, если `score > current` |
-| `toggle_paused(paused)` | Переключить паузу |
-| `advance_fall_time(paused, fall_time, delta_ms)` | Таймер падения (0 на паузе) |
-| `create_grid(locked_positions, config)` | Построить поле из зафиксированных фигур |
-| `convert_shape_form(shape)` | Преобразовать фигуру в координаты на экране |
-| `valid_space(shape, grid, config)` | Проверить, можно ли двигать фигуру в позицию |
-| `check_lost(positions)` | True, если фигура достигла верхнего ряда |
-| `get_shape(config)` | Сгенерировать случайную фигуру сверху |
-| `clear_rows(grid, locked)` | Удалить полные ряды, сдвинуть блоки вниз, вернуть число |
-| `load_config(path)` | Загрузить конфиг из JSON (DEFAULT_CONFIG при ошибке) |
-| `save_config(config, path)` | Сохранить конфиг в JSON |
-| `validate_config(raw)` | Валидация с откатом к DEFAULT_CONFIG |
-| `recalculate_derived(config)` | Пересчёт производных величин |
-| `get_default_config()` | Копия DEFAULT_CONFIG для тестов |
-| `toggle_setting(config, key)` | Переключить bool-значение |
-| `adjust_setting(config, key, direction)` | Изменить значение (value + direction × step, clamp) |
-| `max_block_size(screen_w, screen_h, cols, rows)` | Максимальный блок для экрана |
-| `get_screen_size(screen_info)` | Размер экрана из pygame.display.Info() |
-| `clamp_config_to_screen(config, screen_w, screen_h)` | Уменьшить block_size если не помещается |
-| `move_selection(index, direction, count)` | Циклическая прокрутка |
-| `tr(key)` | Строка на выбранном языке, иначе английская |
-| `load_translations(path)` | Загрузить переводы из JSON |
-| `set_language(code)` | Выбрать язык (неизвестный код — "en") |
-| `fit_font_size(measure, text, max_width, size, min_size)` | Кегль, при котором надпись помещается |
-| `overlay_width(config)` | Ширина надписей паузы и конца игры |
-| `change_setting(config, key, direction, path)` | Изменить настройку; язык сразу сохранить |
-| `resolve_slot(pointer, slot, count, reserved)` | Номер места и новый указатель |
-| `slot_position(slot, origin, step)` | Координаты места |
-| `SlotCursor` | Указатель мест: `take([slot])`, `reset()` |
-| `center_in_rect(size, rect)` | Центрировать объект в прямоугольнике |
-| `preview_area(x, y, label_width, block_size)` | Область следующей фигуры под надписью |
-| `shape_offset(form, block_size, area)` | Центрировать занятые клетки фигуры |
-| `pause_position(size, field)` | Позиция «Paused» на игровом поле |
-| `settings_field_positions(slot, top)` | Позиции названия и значения в строке настроек |
-| `settings_hint_key(selected, fields)` | Ключ подсказки для выбранной строки |
-| `game_over_finished(elapsed_ms, key_pressed)` | Пора ли убрать надпись Game Over |
-| `wait_game_over()` | Держит Game Over до 30 с или до нажатия клавиши |
-
-### Отрисовка (только pygame)
-
-| Функция | Назначение |
-|---------|------------|
-| `draw_text_middle(surface, text, size, color[, text_y, config])` | Текст по центру игрового поля (без config по центру экрана) |
-| `draw_grid(surface, row, col[, config])` | Рисуем линии сетки (если show_grid=True) |
-| `draw_window(surface, grid[, config])` | Очистить экран, нарисовать заголовок и ячейки |
-| `draw_next_shape(surface, shape[, config])` | Предпросмотр следующей фигуры |
-| `draw_pause_overlay(surface[, config])` | Надпись «Paused» по центру игрового поля |
-| `draw_slot_text(surface, text, font, cursor, origin, step[, slot, color])` | Надпись на пронумерованном месте |
-| `draw_checkbox(surface, xy, checked, color)` | Квадрат с галочкой |
-| `draw_score(surface, score, level, lines, high_score, to_next[, config])` | Панель: счёт, уровень, ряды, рекорд, прогресс |
-| `draw_settings_screen(surface, config, selected_index, screen_w, screen_h)` | Экран настроек |
-| `draw_title(surface, xy[, center_x])` | Заголовок TetriX |
-| `fit_font(text, size, max_width[, bold, italic])` | Шрифт под ширину надписи |
-| `place_font(key, font)` | Шрифт надписи по её месту |
+| Пакет | Класс | Назначение |
+|-------|-------|------------|
+| `model/` | `Piece` | Фигура: форма, цвет, поворот, клетки |
+| `model/` | `Board` | Зафиксированные клетки, столкновения, очистка рядов, проигрыш |
+| `model/` | `GameRules` | Очки, уровни, скорость падения |
+| `model/` | `Game` | Партия: порядок кадра, ходы, счёт, пауза |
+| `model/` | `Settings` | Значения настроек, диапазоны, проверка, изменение |
+| `model/` | `SettingsStore` | Чтение и запись `tetrix_config.json` |
+| `model/` | `HighscoreStore` | Чтение и запись `tetrix_highscore.json` |
+| `model/` | `Translator` | Надписи на выбранном языке |
+| `model/` | `GameLayout` | Размеры и расположение окна, поля и панели |
+| `model/` | `ScreenLimits` | Наибольший блок для экрана, предупреждение о размере |
+| `model/` | `SlotCursor` | Пронумерованные места для надписей |
+| `view/` | `TextPainter` | Шрифты, подгонка надписей под место, заголовок |
+| `view/` | `SettingsView` | Экран настроек |
+| `view/` | `GameView` | Поле, панель, пауза, Game Over |
+| `controller/` | `App` | Запуск, переключение экранов, сохранение |
+| `controller/` | `SettingsController` | Клавиши и мышь на экране настроек |
+| `controller/` | `GameController` | Клавиши в игре |
+| `controller/` | `GameOverController` | Ожидание на Game Over |
+| `controller/` | `Action` | Что контроллеры просят сделать `App` |
 
 ## Тесты
 
@@ -193,12 +152,15 @@ python tetrix.py
 pytest
 ```
 
-Тестируются только чистые функции логики (без pygame). Работа с файлами — через `tmp_path`.
+Тестируются логика, обработка событий и файлы данных; внешний вид кадров проверяется вручную. Работа с файлами — через `tmp_path`.
 
 ## Структура проекта
 
 ```
-tetrix.py          # Код игры (логика + отрисовка)
+tetrix.py          # Точка входа и VERSION
+model/             # Правила, партия, настройки, файлы данных (без pygame)
+view/              # Отрисовка
+controller/        # События, экраны, сохранение
 tetrix_i18n.json   # Переводы надписей
 tests/             # Тесты pytest
 docs/              # Журнал задач и документация

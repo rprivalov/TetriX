@@ -1,6 +1,8 @@
 """Тесты интернационализации (issue #10)."""
 import json
 import os
+import shutil
+from pathlib import Path
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
@@ -8,22 +10,35 @@ import pygame
 import pytest
 
 import tetrix
+from controller.app import App
+from controller.settings_controller import SettingsController
+from model.game_layout import GameLayout
+from model.screen_limits import ScreenLimits
+from model.settings import Settings
+from model.settings_store import SettingsStore
+from model.slot_cursor import SlotCursor
+from model.translator import Translator
+from view.settings_view import SettingsView
+from view.text_painter import TextPainter
 
+I18N_PATH = Path(tetrix.__file__).resolve().parent / "tetrix_i18n.json"
 CODES = ["en", "ru", "fr", "de", "es", "it"]
 
 
-@pytest.fixture(autouse=True)
-def reset_language():
-    """Каждый тест начинается и заканчивается встроенным английским."""
-    tetrix.TRANSLATIONS.clear()
-    tetrix.set_language("en")
-    yield
-    tetrix.TRANSLATIONS.clear()
-    tetrix.set_language("en")
+@pytest.fixture
+def translator():
+    return Translator(I18N_PATH)
+
+
+def from_data(tmp_path, data, language="ru"):
+    """Переводчик с файлом data на языке language."""
+    result = Translator(write(tmp_path, data))
+    result.set_language(language)
+    return result
 
 
 def read_file():
-    with open(tetrix.I18N_PATH, encoding="utf-8") as f:
+    with open(I18N_PATH, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -34,63 +49,57 @@ def write(tmp_path, data):
     return str(path)
 
 
-def default_config(**changes):
-    config = tetrix.get_default_config()
-    config.update(changes)
-    return config
-
-
 # Файл переводов
 
 def test_file_is_next_to_program():
-    folder = os.path.dirname(os.path.abspath(tetrix.__file__))
-    assert tetrix.I18N_PATH == os.path.join(folder, "tetrix_i18n.json")
+    app = App(I18N_PATH.parent, "test")
+    assert list(app.translator.texts) == CODES
 
 
 def test_file_has_six_languages():
     assert list(read_file()) == CODES
-    assert list(tetrix.LANGUAGES) == CODES
+    assert list(Settings.LANGUAGES) == list(SettingsView.LANGUAGE_NAMES) == CODES
 
 
 @pytest.mark.parametrize("code", CODES)
 def test_language_has_all_ids(code):
     texts = read_file()[code]
-    assert set(texts) == set(tetrix.STRINGS["en"])
+    assert set(texts) == set(Translator.BUILTIN)
     assert all(isinstance(v, str) and v.strip() for v in texts.values())
 
 
 def test_file_english_matches_builtin():
-    assert read_file()["en"] == tetrix.STRINGS["en"]
+    assert read_file()["en"] == Translator.BUILTIN
 
 
 def test_program_name_is_not_translated():
     for texts in read_file().values():
-        assert tetrix.PROGRAM_NAME not in texts.values()
+        assert TextPainter.TITLE not in texts.values()
 
 
 # Смена языка и запасной английский
 
-def test_switch_language():
-    tetrix.load_translations()
-    tetrix.set_language("ru")
-    assert tetrix.tr("settings") == "Настройки"
-    tetrix.set_language("en")
-    assert tetrix.tr("settings") == "Settings"
+def test_switch_language(translator):
+    translator.set_language("ru")
+    assert translator.tr("settings") == "Настройки"
+    translator.set_language("en")
+    assert translator.tr("settings") == "Settings"
 
 
 @pytest.mark.parametrize("code", ["xx", "", None, 5])
-def test_unknown_language_is_english(code):
-    assert tetrix.set_language(code) == "en"
+def test_unknown_language_is_english(translator, code):
+    translator.set_language("ru")
+    translator.set_language(code)
+    assert translator.language == "en"
 
 
 def test_missing_translation_falls_back_to_english(tmp_path):
-    tetrix.load_translations(write(tmp_path, {
+    translator = from_data(tmp_path, {
         "en": {"paused": "Paused from file"}, "ru": {"settings": "Настройки"},
-    }))
-    tetrix.set_language("ru")
-    assert tetrix.tr("paused") == "Paused from file"
-    assert tetrix.tr("level") == "Current Level"
-    assert tetrix.tr("nonexistent") == "nonexistent"
+    })
+    assert translator.tr("paused") == "Paused from file"
+    assert translator.tr("level") == "Current Level"
+    assert translator.tr("nonexistent") == "nonexistent"
 
 
 @pytest.mark.parametrize("data", [
@@ -98,23 +107,21 @@ def test_missing_translation_falls_back_to_english(tmp_path):
     {"ru": {"settings": ""}}, {"ru": {"settings": 7}},
 ])
 def test_broken_file_is_english(tmp_path, data):
-    tetrix.load_translations(write(tmp_path, data))
-    tetrix.set_language("ru")
-    assert tetrix.tr("settings") == "Settings"
+    assert from_data(tmp_path, data).tr("settings") == "Settings"
 
 
 def test_missing_file_is_english(tmp_path):
-    tetrix.load_translations(str(tmp_path / "no.json"))
-    tetrix.set_language("ru")
-    assert tetrix.tr("settings") == "Settings"
+    translator = Translator(tmp_path / "no.json")
+    translator.set_language("ru")
+    assert translator.tr("settings") == "Settings"
 
 
 def test_file_with_bom(tmp_path):
     path = tmp_path / "bom.json"
     path.write_text('{"ru": {"settings": "Настройки"}}', encoding="utf-8-sig")
-    tetrix.load_translations(str(path))
-    tetrix.set_language("ru")
-    assert tetrix.tr("settings") == "Настройки"
+    translator = Translator(path)
+    translator.set_language("ru")
+    assert translator.tr("settings") == "Настройки"
 
 
 # Настройки
@@ -123,64 +130,67 @@ def test_file_with_bom(tmp_path):
     ("en", 1, "ru"), ("ru", 1, "fr"), ("it", 1, "en"), ("en", -1, "it"),
 ])
 def test_adjust_language(current, direction, expected):
-    config = default_config(language=current)
-    result = tetrix.adjust_setting(config, "language", direction)
-    assert result["language"] == expected
-    assert config["language"] == current
+    settings = Settings(language=current)
+    settings.change("language", direction)
+    assert settings == Settings(language=expected)
 
 
 def test_language_row_is_after_grid():
-    keys = [field[0] for field in tetrix.SETTINGS_FIELDS]
-    assert keys[-2:] == ["show_grid", "language"]
-    assert tetrix.settings_hint_key(4, tetrix.SETTINGS_FIELDS) == "hint_change"
+    assert SettingsController.ROWS[-3:] == ("show_grid", "language", "start_game")
 
 
 def test_default_language():
-    assert tetrix.DEFAULT_CONFIG["language"] == "en"
-    assert tetrix.validate_config({"block_size": 30})["language"] == "en"
+    assert Settings().language == "en"
+    assert Settings.from_dict({"block_size": 30}).language == "en"
 
 
 def test_validate_known_language():
-    assert tetrix.validate_config({"language": "ru"})["language"] == "ru"
+    assert Settings.from_dict({"language": "ru"}).language == "ru"
 
 
 @pytest.mark.parametrize("value", ["xx", 5, True, None, ["ru"]])
 def test_validate_bad_language(value):
-    assert tetrix.validate_config({"language": value})["language"] == "en"
+    assert Settings.from_dict({"language": value}).language == "en"
 
 
 def test_language_is_saved_and_loaded(tmp_path):
-    path = str(tmp_path / "config.json")
-    tetrix.save_config(default_config(language="de"), path)
-    assert tetrix.load_config(path)["language"] == "de"
+    store = SettingsStore(tmp_path / "config.json")
+    store.save(Settings(language="de"))
+    assert store.load().language == "de"
 
 
-def test_language_change_is_saved_at_once(tmp_path):
-    path = str(tmp_path / "config.json")
-    tetrix.load_translations()
-    result = tetrix.change_setting(default_config(), "language", 1, path)
-    assert result["language"] == "ru"
-    assert tetrix.load_config(path)["language"] == "ru"
-    assert tetrix.tr("settings") == "Настройки"
+def press_right(translator, tmp_path, row):
+    """Нажимает стрелку вправо на строке row."""
+    store, settings = SettingsStore(tmp_path / "config.json"), Settings()
+    menu = SettingsController(settings, ScreenLimits(1920, 1080), translator, store)
+    menu.selected = menu.ROWS.index(row)
+    menu.handle_event(key(pygame.K_RIGHT))
+    return store, settings
 
 
-def test_other_change_is_not_saved_at_once(tmp_path):
-    path = tmp_path / "config.json"
-    result = tetrix.change_setting(default_config(), "block_size", 1, str(path))
-    assert result["block_size"] == 35
-    assert not path.exists()
+def test_language_change_is_saved_at_once(translator, tmp_path):
+    store, settings = press_right(translator, tmp_path, "language")
+    assert settings.language == "ru"
+    assert store.load().language == "ru"
+    assert translator.tr("settings") == "Настройки"
+
+
+def test_other_change_is_not_saved_at_once(translator, tmp_path):
+    store, settings = press_right(translator, tmp_path, "block_size")
+    assert settings.block_size == 35
+    assert not store.path.exists()
 
 
 def run_menu(monkeypatch, tmp_path, frames):
     """Запускает меню настроек с заданными событиями по кадрам."""
-    path = str(tmp_path / "config.json")
+    shutil.copy(I18N_PATH, tmp_path)
     events = iter(frames)
-    monkeypatch.setattr(tetrix, "CONFIG_PATH", path)
-    monkeypatch.setattr(tetrix, "run_game_session", lambda config: False)
+    monkeypatch.setattr(App, "play", lambda app: False)
     monkeypatch.setattr(pygame.event, "get",
                         lambda: next(events, [pygame.event.Event(pygame.QUIT)]))
-    tetrix.main_menu()
-    return path
+    app = App(tmp_path, "test")
+    app.run()
+    return app.store
 
 
 def key(code):
@@ -191,14 +201,17 @@ def key(code):
     pygame.event.Event(pygame.QUIT), key(pygame.K_ESCAPE), key(pygame.K_RETURN),
 ], ids=["окно", "esc", "запуск"])
 def test_menu_exit_saves_settings(monkeypatch, tmp_path, last):
-    path = run_menu(monkeypatch, tmp_path, [[key(pygame.K_RIGHT)], [last]])
-    assert tetrix.load_config(path)["block_size"] == 35
+    store = run_menu(monkeypatch, tmp_path, [[key(pygame.K_RIGHT)], [last]])
+    assert store.load().block_size == 35
 
 
 def test_menu_applies_saved_language(monkeypatch, tmp_path):
-    tetrix.save_config(default_config(language="fr"), str(tmp_path / "config.json"))
+    used = []
+    SettingsStore(tmp_path / "tetrix_config.json").save(Settings(language="fr"))
+    monkeypatch.setattr(SettingsView, "draw",
+                        lambda view, *args: used.append(view.text.tr("settings")))
     run_menu(monkeypatch, tmp_path, [])
-    assert tetrix.tr("settings") == "Paramètres"
+    assert used == ["Paramètres"]
 
 
 # Длинные надписи
@@ -209,30 +222,30 @@ def fake_measure(text, size):
 
 @pytest.mark.parametrize("max_width, expected", [(400, 30), (200, 20), (10, 14)])
 def test_fit_font_size(max_width, expected):
-    size = tetrix.fit_font_size(fake_measure, "x" * 10, max_width, 30, 14)
+    size = TextPainter.fit_size(fake_measure, "x" * 10, max_width, 30, 14)
     assert size == expected
 
 
 @pytest.mark.parametrize("code", CODES)
-def test_texts_fit_their_places(code):
+def test_texts_fit_their_places(translator, code):
     pygame.font.init()
-    tetrix.load_translations()
-    tetrix.set_language(code)
-    assert set(tetrix.TEXT_PLACES) == set(tetrix.STRINGS["en"])
-    for key_id, (size, bold, italic, width) in tetrix.TEXT_PLACES.items():
-        text = tetrix.tr(key_id)
+    translator.set_language(code)
+    painter = TextPainter(translator)
+    assert set(TextPainter.PLACES) == set(Translator.BUILTIN)
+    for key_id, (size, bold, italic, width) in TextPainter.PLACES.items():
+        text = translator.tr(key_id)
         if key_id == "your_score":
             text = f"{text}: 999999"  # так же выводится после конца игры
-        font = tetrix.fit_font(text, size, width, bold, italic)
+        font = painter.fit(text, size, width, bold, italic)
         assert font.size(text)[0] <= width, f"{code}: {key_id}"
 
 
 @pytest.mark.parametrize("code", CODES)
-def test_language_names_fit(code):
+def test_language_names_fit(translator, code):
     pygame.font.init()
-    name = tetrix.LANGUAGES[code]
-    font = tetrix.fit_font(name, 24, tetrix.LANGUAGE_VALUE_WIDTH)
-    assert font.size(name)[0] <= tetrix.LANGUAGE_VALUE_WIDTH
+    name, width = SettingsView.LANGUAGE_NAMES[code], SettingsView.LANGUAGE_WIDTH
+    font = TextPainter(translator).fit(name, 24, width)
+    assert font.size(name)[0] <= width
 
 
 # Минимальный размер окна игры
@@ -241,35 +254,34 @@ def test_language_names_fit(code):
 @pytest.mark.parametrize("height", [10, 20, 40])
 @pytest.mark.parametrize("block", [15, 30, 60])
 def test_window_holds_panel_and_overlays(width, height, block):
-    config = tetrix.recalculate_derived(default_config(
+    layout = GameLayout(Settings(
         board_width=width, board_height=height, block_size=block))
-    assert config["s_width"] >= 700
-    assert config["s_height"] >= 650
+    assert layout.width >= 700
+    assert layout.height >= 650
     # под надписью следующей фигуры помещается фигура 4x4
-    _x, y = tetrix.slot_position(
-        tetrix.NEXT_SHAPE_SLOT, config["dashb_xy"], tetrix.PANEL_SLOT_STEP)
-    assert y + 42 + tetrix.PREVIEW_CELLS * block <= config["s_height"]
+    _x, y = SlotCursor(layout.panel_position, layout.PANEL_SLOT_STEP,
+                       layout.PANEL_SLOTS).position(layout.NEXT_SHAPE_SLOT)
+    assert y + 42 + layout.PREVIEW_CELLS * block <= layout.height
     # панель правее поля и не уже своих надписей
-    assert config["dashb_xy"][0] >= config["top_left_x"] + config["play_width"]
-    assert config["s_width"] - config["dashb_xy"][0] >= tetrix.PANEL_TEXT_WIDTH
-    assert tetrix.overlay_width(config) >= tetrix.OVERLAY_TEXT_WIDTH
+    assert layout.panel_position[0] >= layout.field_x + layout.field_width
+    assert layout.width - layout.panel_position[0] >= TextPainter.PANEL_WIDTH
+    assert layout.overlay_width >= TextPainter.OVERLAY_WIDTH
 
 
 def test_small_field_is_centered_in_reserved_space():
-    config = tetrix.recalculate_derived(default_config(
-        board_width=5, board_height=10, block_size=15))
-    assert config["top_left_x"] + config["play_width"] // 2 in (199, 200)
-    assert config["top_left_y"] == (config["s_height"] - config["play_height"]) // 2
+    layout = GameLayout(Settings(board_width=5, board_height=10, block_size=15))
+    assert layout.field_x + layout.field_width // 2 in (199, 200)
+    assert layout.field_y == (layout.height - layout.field_height) // 2
 
 
 def test_default_layout_is_unchanged():
-    config = tetrix.recalculate_derived(default_config())
-    assert (config["s_width"], config["s_height"]) == (700, 650)
-    assert (config["top_left_x"], config["top_left_y"]) == (50, 25)
-    assert config["dashb_xy"] == (410, 110)
+    layout = GameLayout(Settings())
+    assert layout.window_size == (700, 650)
+    assert (layout.field_x, layout.field_y) == (50, 25)
+    assert layout.panel_position == (410, 110)
 
 
 def test_big_blocks_are_reduced_to_fit_screen():
-    config = default_config(board_height=10, block_size=60)
-    result = tetrix.clamp_config_to_screen(config, 1366, 768)
-    assert tetrix.recalculate_derived(result)["s_height"] <= 768
+    settings = Settings(board_height=10, block_size=60)
+    settings.fit_to(ScreenLimits(1366, 768))
+    assert GameLayout(settings).height <= 768

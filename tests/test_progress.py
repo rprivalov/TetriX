@@ -1,11 +1,9 @@
 """Тесты прогресса до следующего уровня (issue #28)."""
-import os
-
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-
 import pytest
 
-import tetrix
+from model.game_rules import GameRules
+from model.settings import Settings
+from model.translator import Translator
 
 
 @pytest.mark.parametrize("per_level, total, left", [
@@ -18,18 +16,18 @@ import tetrix
     (3, 3, 3),
 ])
 def test_rows_to_next_level(per_level, total, left):
-    config = {"rows_per_level": per_level}
-    assert tetrix.rows_to_next_level(total, config) == left
+    rules = GameRules(Settings(rows_per_level=per_level))
+    assert rules.rows_to_next_level(total) == left
 
 
 @pytest.mark.parametrize("total", range(12))
 def test_rows_to_next_level_matches_level(total):
-    config = tetrix.get_default_config()
-    left = tetrix.rows_to_next_level(total, config)
-    level = tetrix.calculate_level(total, config)
-    assert tetrix.calculate_level(total + left - 1, config) == level
-    assert tetrix.calculate_level(total + left, config) == level + 1
+    rules = GameRules(Settings())
+    left = rules.rows_to_next_level(total)
+    level = rules.level(total)
+    assert rules.level(total + left - 1) == level
+    assert rules.level(total + left) == level + 1
 
 
-def test_to_next_level_text():
-    assert tetrix.tr("to_next_level") == "To next level"
+def test_to_next_level_text(tmp_path):
+    assert Translator(tmp_path / "no.json").tr("to_next_level") == "To next level"
