@@ -15,7 +15,7 @@ class GameRules:
         return max(cells, 0) * self.settings.hard_drop_points
 
     def level(self, lines: int) -> int:
-        return 1 + lines // self.settings.rows_per_level
+        return self.settings.start_level + lines // self.settings.rows_per_level
 
     def rows_to_next_level(self, lines: int) -> int:
         """Сколько рядов осталось очистить до следующего уровня."""

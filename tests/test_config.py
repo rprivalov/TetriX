@@ -5,6 +5,7 @@
 
 import json
 
+from model.difficulty import Difficulty
 from model.game_layout import GameLayout
 from model.settings import Settings
 from model.settings_store import SettingsStore
@@ -19,7 +20,7 @@ class TestValidateConfig:
     # 1. Пустой {} → все значения из Settings()
     def test_validate_empty(self):
         result = Settings.from_dict({})
-        assert result == Settings()
+        assert result == Settings(difficulty=Difficulty.CUSTOM)
 
     # 2. Валидный dict → возвращает тот же dict
     def test_validate_valid(self):
@@ -33,7 +34,7 @@ class TestValidateConfig:
         assert result.block_size == 30
         # остальные ключи должны быть из DEFAULT
         for key in Settings().to_dict():
-            if key != "block_size":
+            if key not in ("block_size", "difficulty"):
                 assert getattr(result, key) == getattr(Settings(), key)
 
     # 4. {"block_size": True} → откат к DEFAULT (bool — подкласс int, но должен отклоняться)
@@ -140,7 +141,7 @@ class TestLoadConfig:
         result = SettingsStore(str(path)).load()
         assert result.block_size == 20
         for key in Settings().to_dict():
-            if key != "block_size":
+            if key not in ("block_size", "difficulty"):
                 assert getattr(result, key) == getattr(Settings(), key)
 
     # 22. Полный валидный JSON → тот же конфиг

@@ -23,7 +23,7 @@ class Game:
         self.paused = False
         self.over = False
         self.fall_time = 0  # мс с последнего шага вниз
-        self.frame_level = 1    # уровень на начало кадра
+        self.frame_level = self.rules.level(0)  # уровень на начало кадра
         self.frame_grid = None  # поле с фигурой до очистки рядов
         self._landed = False
 

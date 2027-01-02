@@ -6,7 +6,8 @@ from controller.action import Action
 
 class SettingsController:
     START = "start_game"  # последняя строка — кнопка запуска
-    ROWS = ("block_size", "board_width", "board_height", "show_grid", "language", START)
+    ROWS = ("difficulty", "block_size", "board_width", "board_height", "start_level",
+            "show_grid", "language", START)
 
     def __init__(self, settings, limits, translator, store, view=None):
         self.settings = settings

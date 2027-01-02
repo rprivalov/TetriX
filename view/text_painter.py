@@ -12,9 +12,15 @@ class TextPainter:
     # id: (кегль, bold, italic, ширина места, px)
     PLACES = {
         "settings": (40, True, False, 600),
+        "difficulty": (24, False, False, 250),
+        "beginner": (24, False, False, 180),
+        "intermediate": (24, False, False, 180),
+        "expert": (24, False, False, 180),
+        "custom": (24, False, False, 180),
         "block_size": (24, False, False, 250),
         "board_width": (24, False, False, 250),
         "board_height": (24, False, False, 250),
+        "start_level": (24, False, False, 250),
         "show_grid": (24, False, False, 250),
         "language": (24, False, False, 250),
         "on": (24, False, False, 180),

@@ -201,7 +201,7 @@ def key(code):
     pygame.event.Event(pygame.QUIT), key(pygame.K_ESCAPE), key(pygame.K_RETURN),
 ], ids=["окно", "esc", "запуск"])
 def test_menu_exit_saves_settings(monkeypatch, tmp_path, last):
-    store = run_menu(monkeypatch, tmp_path, [[key(pygame.K_RIGHT)], [last]])
+    store = run_menu(monkeypatch, tmp_path, [[key(pygame.K_DOWN), key(pygame.K_RIGHT)], [last]])
     assert store.load().block_size == 35
 
 

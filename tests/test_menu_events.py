@@ -59,18 +59,18 @@ def click(button):
 
 
 def test_space_on_number_does_nothing(menu):
-    run = menu([SPACE])
+    run = menu([DOWN, SPACE])
     assert run.settings.block_size == 30
     assert run.games == []
 
 
 @pytest.mark.parametrize("key", [SPACE, LEFT, RIGHT])
 def test_grid_is_toggled(menu, key):
-    assert menu([DOWN] * 3 + [key]).settings.show_grid is False
+    assert menu([DOWN] * 5 + [key]).settings.show_grid is False
 
 
 def test_language_is_saved_on_each_change(menu):
-    run = menu([DOWN] * 4 + [RIGHT, RIGHT])
+    run = menu([DOWN] * 6 + [RIGHT, RIGHT])
     assert run.languages == ["ru", "fr", "fr"]  # последняя запись при выходе
 
 
@@ -85,7 +85,7 @@ def test_only_left_button_starts_game(menu, button, games):
 
 
 def test_events_after_start_are_dropped(menu):
-    run = menu([ENTER, RIGHT])
+    run = menu([ENTER, DOWN, RIGHT])
     assert len(run.games) == 1
     assert run.settings.block_size == 30
 
@@ -97,6 +97,6 @@ def test_start_after_quit_returns_to_menu(menu):
 
 
 def test_change_after_quit_is_saved(menu):
-    run = menu([QUIT, RIGHT])
+    run = menu([QUIT, DOWN, RIGHT])
     assert run.frames_read == 1
     assert run.settings.block_size == 35

@@ -9,6 +9,7 @@ import pytest
 
 from controller.action import Action
 from controller.settings_controller import SettingsController
+from model.difficulty import Difficulty
 from model.screen_limits import ScreenLimits
 from model.settings import Settings
 from model.settings_store import SettingsStore
@@ -18,7 +19,7 @@ from view.text_painter import TextPainter
 
 I18N_PATH = Path(__file__).resolve().parent.parent / "tetrix_i18n.json"
 LEFT, RIGHT, UP, DOWN = pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN
-VALUES = SettingsController.ROWS[:-1]  # все строки, кроме кнопки
+VALUES = SettingsController.ROWS[1:-1]  # все строки, кроме сложности и кнопки
 
 
 class Menu:
@@ -26,7 +27,7 @@ class Menu:
 
     def __init__(self, folder):
         translator = Translator(I18N_PATH)
-        self.settings = Settings()
+        self.settings = Settings(difficulty=Difficulty.CUSTOM)
         self.store = SettingsStore(folder / "config.json")
         self.view = SettingsView(TextPainter(translator, SettingsView.FONT))
         self.controller = SettingsController(
@@ -95,9 +96,9 @@ def test_shift_does_not_affect_choices(menu, name, expected):
 # Мышь
 
 @pytest.mark.parametrize("x, expected", [
-    (340, [25, 9, 19, False, "it"]), (560, [35, 11, 21, False, "ru"])])
+    (340, [25, 9, 19, 1, False, "it"]), (560, [35, 11, 21, 2, False, "ru"])])
 def test_arrow_click_changes_and_selects_row(menu, x, expected):
-    for index, name in enumerate(VALUES):
+    for index, name in enumerate(VALUES, start=1):
         assert menu.click((x, row_y(name))) is None
         assert menu.controller.selected == index
     assert [getattr(menu.settings, name) for name in VALUES] == expected
@@ -114,13 +115,13 @@ def test_arrow_click_with_shift(menu, monkeypatch):
 ], ids=["название", "значение", "заголовок", "угол", "правая кнопка"])
 def test_other_clicks_do_nothing(menu, position, button):
     assert menu.click(position, button) is None
-    assert menu.settings == Settings()
+    assert menu.settings == Settings(difficulty=Difficulty.CUSTOM)
     assert menu.controller.selected == 0
 
 
 def test_start_button_click(menu):
-    assert menu.click((320, 354)) == Action.START
-    assert menu.click((320, 354), button=3) is None
+    assert menu.click((320, 442)) == Action.START
+    assert menu.click((320, 442), button=3) is None
 
 
 def test_click_before_first_draw_is_ignored():
@@ -139,7 +140,7 @@ def test_selection_goes_round(menu):
     menu.press(UP)
     assert menu.controller.row == "start_game"
     menu.press(DOWN)
-    assert menu.controller.row == "block_size"
+    assert menu.controller.row == "difficulty"
 
 
 @pytest.mark.parametrize("key, action", [

@@ -2,6 +2,8 @@
 from dataclasses import asdict, dataclass, field, fields
 from typing import ClassVar
 
+from model.difficulty import Difficulty
+
 
 @dataclass
 class Settings:
@@ -13,18 +15,22 @@ class Settings:
         "block_size": (int, 15, 60),
         "board_width": (int, 5, 30),
         "board_height": (int, 10, 40),
+        "start_level": (int, 1, 9),
         "fall_speed": (float, 0.10, 1.00),
         "level_speed_step": (float, 0.01, 0.10),
         "min_fall_speed": (float, 0.01, 0.10),
         "rows_per_level": (int, 3, 15),
         "hard_drop_points": (int, 1, 10),
     }
-    STEPS: ClassVar[dict] = {"block_size": 5, "board_width": 1, "board_height": 1}
+    STEPS: ClassVar[dict] = {"block_size": 5, "board_width": 1, "board_height": 1,
+                             "start_level": 1}
     FAST_FACTOR: ClassVar[int] = 10  # шаг с Shift
 
+    difficulty: Difficulty = Difficulty.BEGINNER
     block_size: int = 30
     board_width: int = 10
     board_height: int = 20
+    start_level: int = 1
     show_grid: bool = True
     language: str = "en"
     fall_speed: float = 0.45
@@ -36,16 +42,33 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data) -> "Settings":
-        """Неверное значение заменяется значением по умолчанию."""
+        """Неверное значение заменяется значением по умолчанию.
+
+        Без верной сложности (например, в файле версии 2.0) она считается
+        своей, чтобы размеры поля из файла сохранились.
+        """
         settings = cls()
         if isinstance(data, dict):
+            settings.difficulty = Difficulty.CUSTOM
             for item in fields(cls):
                 if item.name in data:
                     settings._load_value(item.name, data[item.name])
+            if settings.difficulty != Difficulty.CUSTOM:
+                settings.set_difficulty(settings.difficulty)  # важнее значений из файла
         return settings
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "difficulty": self.difficulty.value}
+
+    def set_difficulty(self, difficulty: Difficulty) -> None:
+        """Выбирает уровень и сразу задаёт его параметры."""
+        self.difficulty = difficulty
+        for name, value in difficulty.preset.items():
+            setattr(self, name, value)
+
+    def locked(self, name: str) -> bool:
+        """Параметр задан уровнем сложности и вручную не меняется."""
+        return self.difficulty != Difficulty.CUSTOM and name in self.difficulty.preset
 
     def toggle(self, name: str) -> None:
         """Переключает параметр «да/нет»."""
@@ -53,9 +76,12 @@ class Settings:
 
     def change(self, name: str, direction: int, fast: bool = False) -> None:
         """Меняет параметр на шаг (direction: -1 или 1), число при fast — на десять."""
-        if name == "language":
-            index = self.LANGUAGES.index(self.language) + direction
-            self.language = self.LANGUAGES[index % len(self.LANGUAGES)]
+        if self.locked(name):
+            return
+        if name == "difficulty":
+            self.set_difficulty(self._next(tuple(Difficulty), self.difficulty, direction))
+        elif name == "language":
+            self.language = self._next(self.LANGUAGES, self.language, direction)
         elif name in self.STEPS:
             _type, low, high = self.RANGES[name]
             step = self.STEPS[name] * (self.FAST_FACTOR if fast else 1)
@@ -70,7 +96,10 @@ class Settings:
 
     def _load_value(self, name: str, value) -> None:
         """Записывает значение из файла, если оно верное."""
-        if name == "language":
+        if name == "difficulty":
+            valid = value in [item.value for item in Difficulty]
+            value = Difficulty(value) if valid else None
+        elif name == "language":
             valid = isinstance(value, str) and value in self.LANGUAGES
         elif name == "show_grid":
             valid = isinstance(value, bool)
@@ -85,3 +114,8 @@ class Settings:
                 valid = low <= value <= high  # NaN и бесконечность не проходят
         if valid:
             setattr(self, name, list(value) if name == "line_scores" else value)
+
+    @staticmethod
+    def _next(values: tuple, current, direction: int):
+        """Соседнее значение по кругу."""
+        return values[(values.index(current) + direction) % len(values)]

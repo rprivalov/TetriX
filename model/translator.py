@@ -9,9 +9,15 @@ class Translator:
     DEFAULT_LANGUAGE = "en"
     BUILTIN = {  # английский на случай, если файла или надписи в нём нет
         "settings": "Settings",
+        "difficulty": "Difficulty",
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "expert": "Expert",
+        "custom": "Custom",
         "block_size": "Block Size",
         "board_width": "Board Width",
         "board_height": "Board Height",
+        "start_level": "Start Level",
         "show_grid": "Show Grid",
         "language": "Language",
         "start_game": "Start Game",

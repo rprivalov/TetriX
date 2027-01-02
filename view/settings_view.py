@@ -3,7 +3,7 @@ import pygame
 
 
 class SettingsView:
-    SIZE = (640, 480)
+    SIZE = (640, 568)
     FONT = "arial"
     ROW_TOP, ROW_STEP = 90, 44
     NAME_X, LEFT_X, VALUE_X, RIGHT_X = 50, 340, 450, 560
@@ -15,6 +15,7 @@ class SettingsView:
     BACKGROUND = (0, 0, 0)
     TEXT_COLOR = (222, 222, 222)
     VALUE_COLOR = (255, 255, 0)
+    LOCKED_COLOR = (110, 110, 110)  # параметр задан уровнем сложности
     HINT_COLOR = (150, 150, 150)
     SELECTED_COLOR = (100, 255, 100)
 
@@ -53,13 +54,16 @@ class SettingsView:
     def _draw_row(self, surface, settings, row: str, index: int, y: int) -> None:
         self._label(surface, row, self.TEXT_COLOR, midleft=(self.NAME_X, y))
         value = self._value(settings, row)
+        color = self.LOCKED_COLOR if settings.locked(row) else self.VALUE_COLOR
         self._put(surface, value, self.text.fit(value, 24, self.VALUE_WIDTH),
-                  self.VALUE_COLOR, center=(self.VALUE_X, y))
+                  color, center=(self.VALUE_X, y))
         for x, sign, direction in ((self.LEFT_X, "<", -1), (self.RIGHT_X, ">", 1)):
-            self._put(surface, sign, self.text.font(24), self.VALUE_COLOR, center=(x, y))
+            self._put(surface, sign, self.text.font(24), color, center=(x, y))
             self.hitboxes.append((pygame.Rect(x - 18, y - 18, 36, 36), index, direction))
 
     def _value(self, settings, row: str) -> str:
+        if row == "difficulty":
+            return self.text.tr(settings.difficulty.value)
         if row == "show_grid":
             return self.text.tr("on" if settings.show_grid else "off")
         if row == "language":

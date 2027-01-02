@@ -1,4 +1,5 @@
 """Приложение: запуск pygame, переключение экранов и сохранение."""
+import os
 import random
 from pathlib import Path
 
@@ -31,6 +32,7 @@ class App:
         self.rng = random.Random()
 
     def run(self) -> None:
+        os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
         pygame.init()
         try:
             self.prepare()
@@ -50,12 +52,11 @@ class App:
         self.menu = SettingsController(self.settings, self.limits, self.translator,
                                        self.store, self.settings_view)
         self._open_menu()
-        pygame.display.set_caption(self.title)
 
     def play(self) -> bool:
         """Проводит партию. True: вернуться в меню, False: окно закрыто."""
         layout = GameLayout(self.settings)
-        screen = pygame.display.set_mode(layout.window_size)
+        screen = self._open_window(layout.window_size)
         pygame.key.set_repeat(0, 0)
         game = Game(self.settings, self.rng)
         controller = GameController(game)
@@ -113,8 +114,16 @@ class App:
         return True
 
     def _open_menu(self) -> None:
-        self.screen = pygame.display.set_mode(SettingsView.SIZE)
+        self.screen = self._open_window(SettingsView.SIZE)
         pygame.key.set_repeat(*self.KEY_REPEAT)
+
+    def _open_window(self, size: tuple):
+        """Создаёт окно заново, чтобы оно открывалось по центру экрана."""
+        pygame.display.quit()
+        pygame.display.init()
+        screen = pygame.display.set_mode(size)
+        pygame.display.set_caption(self.title)
+        return screen
 
     def _save_game(self, game: Game) -> None:
         self.highscores.save(game.score)

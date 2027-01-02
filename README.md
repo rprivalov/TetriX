@@ -23,10 +23,13 @@ A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L
 - Persistent high score saved to `tetrix_highscore.json`
 - **Settings screen** before game start
 - **Six interface languages:** English (default), Russian, French, German, Spanish, Italian
+- **Difficulty levels:** Beginner, Intermediate, Expert and Custom
 - **Configurable parameters:**
+  - `difficulty` (beginner, intermediate, expert, custom) — difficulty level
   - `block_size` (15–60, step 5) — cell size
   - `board_width` (5–30) — board width
   - `board_height` (10–40) — board height
+  - `start_level` (1–9) — level at the start of a game
   - `show_grid` (True/False) — show grid lines
   - `language` (en, ru, fr, de, es, it) — interface language
   - `fall_speed` (0.10–1.00) — base speed
@@ -93,9 +96,11 @@ If the file is missing or invalid, default values are used.
 
 | Parameter | Type | Default | Range | Where to change |
 |-----------|------|---------|-------|-----------------|
+| `difficulty` | str | "beginner" | beginner, intermediate, expert, custom | Screen |
 | `block_size` | int | 30 | 15–60 | Screen (step 5) |
-| `board_width` | int | 10 | 5–30 | Screen |
-| `board_height` | int | 20 | 10–40 | Screen |
+| `board_width` | int | 10 | 5–30 | Screen (Custom) |
+| `board_height` | int | 20 | 10–40 | Screen (Custom) |
+| `start_level` | int | 1 | 1–9 | Screen (Custom) |
 | `show_grid` | bool | True | True/False | Screen |
 | `language` | str | "en" | en, ru, fr, de, es, it | Screen |
 | `fall_speed` | float | 0.45 | 0.10–1.00 | File only |
@@ -104,6 +109,17 @@ If the file is missing or invalid, default values are used.
 | `rows_per_level` | int | 5 | 3–15 | File only |
 | `hard_drop_points` | int | 2 | 1–10 | File only |
 | `line_scores` | list | [100, 300, 500, 800] | 4 positive ints | File only |
+
+### Difficulty
+
+| Level | Board | Start level |
+|-------|-------|-------------|
+| Beginner | 10×20 | 1 |
+| Intermediate | 15×25 | 3 |
+| Expert | 20×30 | 5 |
+| Custom | any | 1–9 |
+
+A level sets the board size and the start level and locks them; locked rows are gray. Choosing Custom resets these three values to 10×20 and level 1 and lets you change them. The level grows from the start level by one every `rows_per_level` rows. A settings file of version 2.0 opens as Custom with its board size. There is one high score for all levels.
 
 ### Languages
 
@@ -130,6 +146,7 @@ All panel text is drawn by `TextPainter.draw_slot`, `SlotCursor` hands out the p
 | `model/` | `Board` | Locked cells, collisions, row clearing, loss check |
 | `model/` | `GameRules` | Scores, levels, fall speed |
 | `model/` | `Game` | One game: frame order, moves, score, pause |
+| `model/` | `Difficulty` | Difficulty levels and their values |
 | `model/` | `Settings` | Setting values, ranges, validation, changes |
 | `model/` | `SettingsStore` | Reads and writes `tetrix_config.json` |
 | `model/` | `HighscoreStore` | Reads and writes `tetrix_highscore.json` |

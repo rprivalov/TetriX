@@ -15,9 +15,11 @@ from model.settings_store import SettingsStore
 from view.settings_view import SettingsView
 
 CONFIG_TEXT = """{
+  "difficulty": "beginner",
   "block_size": 30,
   "board_width": 10,
   "board_height": 20,
+  "start_level": 1,
   "show_grid": true,
   "language": "en",
   "fall_speed": 0.45,

@@ -13,6 +13,7 @@ import pytest
 
 from controller.app import App
 from controller.settings_controller import SettingsController
+from model.difficulty import Difficulty
 from model.game_rules import GameRules
 from model.screen_limits import ScreenLimits
 from model.settings import Settings
@@ -79,7 +80,7 @@ class TestAdjustSetting:
 
     # 8. board_width 10 + 1 = 11
     def test_adjust_board_width(self):
-        settings = Settings(block_size=30, board_width=10, board_height=20, show_grid=False)
+        settings = Settings(difficulty=Difficulty.CUSTOM, show_grid=False)
         settings.change("board_width", 1)
         assert settings.board_width == 11
 
@@ -109,12 +110,12 @@ class TestAdjustSetting:
 
 class TestMoveSelection:
 
-    # 12-15. пять настроек и кнопка, выбор идёт по кругу
+    # 12-15. семь настроек и кнопка, выбор идёт по кругу
     @pytest.mark.parametrize("selected, key, expected", [
         (0, pygame.K_DOWN, 1),
-        (5, pygame.K_DOWN, 0),
-        (0, pygame.K_UP, 5),
-        (4, pygame.K_DOWN, 5),
+        (7, pygame.K_DOWN, 0),
+        (0, pygame.K_UP, 7),
+        (6, pygame.K_DOWN, 7),
     ])
     def test_move(self, selected, key, expected):
         menu = SettingsController(Settings(), None, None, None)
