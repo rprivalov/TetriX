@@ -18,7 +18,8 @@
     "to_next_level": "To next level",
     "next_shape": "Next Shape",
     "paused": "Paused",
-    "game_over": "Game Over!"
+    "game_over": "Game Over!",
+    "new_record": "New record!"
   },
   "ru": {
     "settings": "Настройки",
@@ -39,7 +40,8 @@
     "to_next_level": "До уровня",
     "next_shape": "Далее",
     "paused": "Пауза",
-    "game_over": "Игра окончена!"
+    "game_over": "Игра окончена!",
+    "new_record": "Новый рекорд!"
   },
   "fr": {
     "settings": "Paramètres",
@@ -60,7 +62,8 @@
     "to_next_level": "Niveau suivant",
     "next_shape": "Pièce suivante",
     "paused": "Pause",
-    "game_over": "Partie terminée !"
+    "game_over": "Partie terminée !",
+    "new_record": "Nouveau record !"
   },
   "de": {
     "settings": "Einstellungen",
@@ -81,7 +84,8 @@
     "to_next_level": "Bis Level-up",
     "next_shape": "Nächste Figur",
     "paused": "Pause",
-    "game_over": "Spiel vorbei!"
+    "game_over": "Spiel vorbei!",
+    "new_record": "Neuer Rekord!"
   },
   "es": {
     "settings": "Ajustes",
@@ -102,7 +106,8 @@
     "to_next_level": "Para subir nivel",
     "next_shape": "Siguiente pieza",
     "paused": "Pausa",
-    "game_over": "¡Fin del juego!"
+    "game_over": "¡Fin del juego!",
+    "new_record": "¡Nuevo récord!"
   },
   "it": {
     "settings": "Impostazioni",
@@ -123,6 +128,7 @@
     "to_next_level": "Al livello succ.",
     "next_shape": "Prossimo pezzo",
     "paused": "Pausa",
-    "game_over": "Partita finita!"
+    "game_over": "Partita finita!",
+    "new_record": "Nuovo record!"
   }
 }

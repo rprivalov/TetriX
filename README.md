@@ -19,7 +19,7 @@ A classic Tetris clone on a 10×20 grid with 7 standard shapes (S, Z, I, O, J, L
 - Progressive levels: +1 level every 5 cleared rows
 - Speed increases with level
 - Pause by pressing `P`
-- "Game Over!" and the final score stay on the playfield for up to 30 seconds or until a key press (keys are ignored for the first 0.5 s)
+- "Game Over!", the final score and "New record!" (if the high score is beaten) stay on the playfield for up to 30 seconds or until a key press (keys are ignored for the first 0.5 s)
 - Persistent high score saved to `tetrix_highscore.json`
 - **Settings screen** before game start
 - **Six interface languages:** English (default), Russian, French, German, Spanish, Italian

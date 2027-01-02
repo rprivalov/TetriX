@@ -27,6 +27,7 @@ class Translator:
         "next_shape": "Next Shape",
         "paused": "Paused",
         "game_over": "Game Over!",
+        "new_record": "New record!",
     }
 
     def __init__(self, path):

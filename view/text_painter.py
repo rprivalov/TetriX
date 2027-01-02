@@ -30,6 +30,7 @@ class TextPainter:
         "next_shape": (30, True, True, PANEL_WIDTH),
         "paused": (60, True, False, OVERLAY_WIDTH),
         "game_over": (60, True, False, OVERLAY_WIDTH),
+        "new_record": (40, True, False, OVERLAY_WIDTH),
     }
 
     def __init__(self, translator, font_name: str = FONT):

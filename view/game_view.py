@@ -29,10 +29,13 @@ class GameView:
         if game.paused:
             self._draw_pause(surface)
 
-    def draw_game_over(self, surface, score: int) -> None:
+    def draw_game_over(self, surface, score: int, new_record: bool) -> None:
         """Надписи конца игры поверх последнего кадра."""
         bottom = self._draw_middle(surface, self.text.tr("game_over"), 60)
-        self._draw_middle(surface, f"{self.text.tr('your_score')}: {score}", 40, bottom)
+        bottom = self._draw_middle(surface, f"{self.text.tr('your_score')}: {score}",
+                                   40, bottom)
+        if new_record:
+            self._draw_middle(surface, self.text.tr("new_record"), 40, bottom)
 
     def _draw_field(self, surface, grid: list) -> None:
         x, y, _width, _height = self.layout.field_rect
